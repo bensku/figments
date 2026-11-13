@@ -52,8 +52,8 @@ export const hocuspocus = new Hocuspocus({
         const userId = validateId(parts[0], 'user id');
         const docId = validateId(parts[1], 'doc id');
 
-        // biome-ignore lint/suspicious/noExplicitAny: we're smuggling the User from Bun's router here
-        const session = (data.request as any).session as Session; // We could use a fake HTTP header, but that'd be even bigger footgun
+        // Session is set as default context during WebSocket upgrade
+        const session = data.context.session as Session;
 
         // Access control
         if (docId === 'config') {
