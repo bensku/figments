@@ -10,7 +10,7 @@ import {
 
 interface TreeCanvasProps {
     children: ReactNode;
-    /** Position to center on when the canvas mounts */
+    /** Position to center on when it first becomes available */
     initialCenter?: { x: number; y: number };
 }
 
@@ -37,27 +37,26 @@ export function TreeCanvas({ children, initialCenter }: TreeCanvasProps) {
     const [panStart, setPanStart] = useState({ x: 0, y: 0 });
     const svgRef = useRef<SVGSVGElement>(null);
 
-    // Store initial center in a ref so we only use the mount-time value
-    const initialCenterRef = useRef(initialCenter);
-
-    // Center on the initial position when the canvas mounts
+    // Center on the initial position once it becomes available. When a space
+    // is opened directly in graph view, the document (and thus the selected
+    // node) may still be syncing when the canvas mounts, so the center can
+    // arrive on a later render. After the first centering, later changes
+    // (e.g. clicking a node) must not move the view.
+    const hasCenteredRef = useRef(false);
     useLayoutEffect(() => {
-        const center = initialCenterRef.current;
-        if (!center || !svgRef.current) return;
+        if (hasCenteredRef.current) return;
+        if (!initialCenter || !svgRef.current) return;
 
-        const svg = svgRef.current;
-        const rect = svg.getBoundingClientRect();
+        const rect = svgRef.current.getBoundingClientRect();
+        hasCenteredRef.current = true;
 
         // Calculate transform to center the node in the viewport
-        const centerX = rect.width / 2 - center.x;
-        const centerY = rect.height / 2 - center.y;
-
         setTransform({
-            x: centerX,
-            y: centerY,
+            x: rect.width / 2 - initialCenter.x,
+            y: rect.height / 2 - initialCenter.y,
             scale: 1,
         });
-    }, []);
+    }, [initialCenter]);
 
     // Handle wheel zoom
     const handleWheel = useCallback(
