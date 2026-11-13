@@ -31,26 +31,13 @@ registerFeature({
 registerFeature({
     id: 'thinkingBudget',
     title: 'Thinking budget',
-    description: 'Limit thinking token usage per message.',
+    description:
+        'Limit thinking token usage per message. Only for models with budget-based thinking.',
     type: 'range',
     min: 2000,
     max: 16000,
     defaultValue: 4000,
     requiresToggles: ['thinking', 'alwaysThinking'],
-});
-
-registerFeature({
-    id: 'effort',
-    title: 'Effort',
-    description:
-        'Control how eager the model is to use tokens to improve answer quality.',
-    type: 'choice',
-    choices: [
-        { id: 'low', title: 'Low' },
-        { id: 'medium', title: 'Medium' },
-        { id: 'high', title: 'High' },
-    ],
-    defaultValue: 'high',
 });
 
 registerFeature({
@@ -63,6 +50,7 @@ registerFeature({
         { id: 'medium', title: 'Medium' },
         { id: 'high', title: 'High' },
         { id: 'xhigh', title: 'Extra high' },
+        { id: 'max', title: 'Max' },
     ],
     defaultValue: 'medium',
     requiresToggles: ['thinking', 'alwaysThinking'],
@@ -114,14 +102,4 @@ registerFeature({
     description: 'Cache prompts on LLM provider end for up to 24 hours',
     type: 'dummy',
     defaultValue: true,
-});
-
-registerFeature({
-    id: 'adaptiveThinking',
-    title: 'Adaptive thinking',
-    description:
-        'Let the model decide how long it thinks. Overrides thinking budget if enabled.',
-    type: 'toggle',
-    defaultValue: false,
-    requiresToggles: ['thinking', 'alwaysThinking'],
 });

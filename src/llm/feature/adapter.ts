@@ -1,9 +1,9 @@
 import type { AmazonBedrockLanguageModelOptions } from '@ai-sdk/amazon-bedrock';
 import { type AnthropicProviderOptions, anthropic } from '@ai-sdk/anthropic';
-import type { GoogleGenerativeAIProviderOptions } from '@ai-sdk/google';
+import type { GoogleLanguageModelOptions } from '@ai-sdk/google';
 import { vertexAnthropic } from '@ai-sdk/google-vertex/anthropic';
 import type { OpenAIResponsesProviderOptions } from '@ai-sdk/openai';
-import type { JSONObject } from '@ai-sdk/provider';
+import type { JSONObject, LanguageModelV4CallOptions } from '@ai-sdk/provider';
 import type { ModelMessage, Tool, ToolSet } from 'ai';
 import type z from 'zod';
 import type { ModelProvider } from '@/config/schema';
@@ -56,8 +56,88 @@ export function personaToTools(
 }
 
 /**
+ * Reasoning level understood by AI SDK's generic reasoning option.
+ */
+export type ReasoningLevel = NonNullable<
+    LanguageModelV4CallOptions['reasoning']
+>;
+
+/**
+ * Providers whose AI SDK packages map the generic reasoning option to
+ * model-specific settings (adaptive vs. budget-based thinking, effort levels
+ * the model supports, whether thinking can be disabled at all, etc.).
+ * Other providers get reasoning configured through provider options.
+ */
+const GENERIC_REASONING_PROVIDERS: ReadonlySet<z.output<typeof ModelProvider>> =
+    new Set([
+        'anthropic',
+        'vertexAnthropic',
+        'openai',
+        'vertex',
+        'bedrockAnthropic',
+    ]);
+
+/**
+ * Checks whether extended thinking is enabled for persona, either because
+ * the model always thinks or because it has been toggled on.
+ * @param persona The persona configuration.
+ * @returns Whether the model should think.
+ */
+export function thinkingEnabled(persona: Persona): boolean {
+    return (
+        featureValue(persona, 'alwaysThinking') === true ||
+        featureValue(persona, 'thinking') === true
+    );
+}
+
+/**
+ * Converts persona's thinking configuration to AI SDK's generic reasoning
+ * level. AI SDK maps it to whatever the model actually supports.
+ * @param provider Provider that is used.
+ * @param persona The persona configuration.
+ * @returns reasoning for streamText(), or undefined to use provider defaults.
+ */
+export function personaToReasoning(
+    provider: z.output<typeof ModelProvider>,
+    persona: Persona,
+): ReasoningLevel | undefined {
+    if (!GENERIC_REASONING_PROVIDERS.has(provider)) {
+        return undefined; // Configured with provider options instead
+    }
+    if (
+        featureValue(persona, 'thinking') === undefined &&
+        featureValue(persona, 'alwaysThinking') === undefined
+    ) {
+        return undefined; // Thinking is not configurable for this model
+    }
+    if (!thinkingEnabled(persona)) {
+        return 'none';
+    }
+    return (
+        (featureValue(persona, 'thinkingEffort') as
+            | ReasoningLevel
+            | undefined) ?? 'medium'
+    );
+}
+
+/**
+ * Gets explicit thinking token budget, if the model uses budget-based thinking
+ * and thinking is enabled. This overrides the budget AI SDK would derive from
+ * the reasoning level.
+ * @param persona The persona configuration.
+ * @returns Thinking budget in tokens, or undefined.
+ */
+function thinkingBudget(persona: Persona): number | undefined {
+    if (!thinkingEnabled(persona)) {
+        return undefined;
+    }
+    return featureValue(persona, 'thinkingBudget') as number | undefined;
+}
+
+/**
  * Converts persona's feature configurations into provider-specific
- * options, when needed by the feature.
+ * options, when needed by the feature. Reasoning is mostly handled by
+ * personaToReasoning(), except for providers that AI SDK can't map it for.
  * @param provider Provider that is used.
  * @param persona The persona configuration.
  * @returns providerOptions for streamText().
@@ -69,48 +149,35 @@ export function personaToProviderOptions(
     switch (provider) {
         case 'anthropic':
         case 'vertexAnthropic': {
-            const thinking = featureValue(persona, 'thinking') === true;
-            const adaptiveThinking = featureValue(persona, 'adaptiveThinking');
-            const options: AnthropicProviderOptions = {
-                thinking: {
-                    type: thinking
-                        ? adaptiveThinking
-                            ? 'adaptive'
-                            : 'enabled'
-                        : 'disabled',
-                    budgetTokens:
-                        thinking && !adaptiveThinking
-                            ? ((featureValue(
-                                  persona,
-                                  'thinkingBudget',
-                              ) as number) ?? 4096)
-                            : undefined,
-                },
-                effort: featureValue(persona, 'effort') as
+            const budget = thinkingBudget(persona);
+            if (budget === undefined) {
+                return {}; // Generic reasoning option handles everything
+            }
+            // Budget-based thinking (pre-4.6 models)
+            // Setting thinking ourselves makes AI SDK skip mapping the reasoning level
+            // So set effort too, on models that support it
+            const options = {
+                thinking: { type: 'enabled', budgetTokens: budget },
+                effort: featureValue(persona, 'thinkingEffort') as
                     | 'low'
                     | 'medium'
-                    | 'high',
-            };
+                    | 'high'
+                    | 'xhigh'
+                    | 'max'
+                    | undefined,
+            } satisfies AnthropicProviderOptions;
             return {
                 anthropic: options,
             };
         }
         case 'openai': {
-            const reasoning =
-                featureValue(persona, 'alwaysThinking') === true ||
-                featureValue(persona, 'thinking') === true;
             const options: OpenAIResponsesProviderOptions = {
                 store: false, // We'll do context management on Figments end anyway
-                reasoningSummary: 'detailed', // TODO configurable
+                // reasoningSummary defaults to 'detailed' when reasoning is enabled
                 promptCacheRetention:
                     featureValue(persona, 'extendedPromptCaching') === true
                         ? '24h'
                         : undefined,
-                forceReasoning: reasoning,
-                // Reasoning on newer OpenAI models is optional, and disabled with reasoningEffort none
-                reasoningEffort: reasoning
-                    ? (featureValue(persona, 'thinkingEffort') as string)
-                    : 'none',
                 textVerbosity: featureValue(persona, 'verbosity') as
                     | 'low'
                     | 'medium'
@@ -123,12 +190,9 @@ export function personaToProviderOptions(
             };
         }
         case 'openrouter': {
-            const reasoning =
-                featureValue(persona, 'alwaysThinking') === true ||
-                featureValue(persona, 'thinking') === true;
             const options = {
                 reasoning: {
-                    enabled: reasoning,
+                    enabled: thinkingEnabled(persona),
                     effort: featureValue(persona, 'thinkingEffort'),
                     max_tokens: featureValue(persona, 'thinkingBudget'),
                 },
@@ -138,18 +202,11 @@ export function personaToProviderOptions(
             };
         }
         case 'vertex': {
-            let effort = featureValue(persona, 'thinkingEffort');
-            if (effort === 'xhigh') {
-                effort = 'high';
-            }
-            const options: GoogleGenerativeAIProviderOptions = {
+            const options: GoogleLanguageModelOptions = {
                 thinkingConfig: {
                     includeThoughts: true,
-                    thinkingLevel: effort as 'low' | 'medium' | 'high',
-                    thinkingBudget: featureValue(
-                        persona,
-                        'thinkingBudget',
-                    ) as number,
+                    // Only for Gemini 2.5; Gemini 3 uses levels mapped from reasoning
+                    thinkingBudget: thinkingBudget(persona),
                 },
             };
             return {
@@ -157,12 +214,9 @@ export function personaToProviderOptions(
             };
         }
         case 'baseten': {
-            const reasoning =
-                featureValue(persona, 'alwaysThinking') === true ||
-                featureValue(persona, 'thinking') === true;
             const options = {
                 chat_template_args: {
-                    enable_thinking: reasoning,
+                    enable_thinking: thinkingEnabled(persona),
                 },
             };
             return {
@@ -170,13 +224,13 @@ export function personaToProviderOptions(
             };
         }
         case 'bedrock': {
-            const reasoning =
-                featureValue(persona, 'alwaysThinking') === true ||
-                featureValue(persona, 'thinking') === true;
+            // Generic reasoning is not supported for most non-Anthropic models on Bedrock
             const options: AmazonBedrockLanguageModelOptions = {
                 additionalModelRequestFields: {
                     // TODO figure out what effort values are actually supported, AWS docs are lacking as usual
-                    reasoning_config: reasoning ? 'high' : undefined,
+                    reasoning_config: thinkingEnabled(persona)
+                        ? 'high'
+                        : undefined,
                 },
             };
             return {
@@ -184,29 +238,17 @@ export function personaToProviderOptions(
             };
         }
         case 'bedrockAnthropic': {
-            // Anthropic models have rather different (and again, poorly documented, configurations)
-            const thinking = featureValue(persona, 'thinking') === true;
-            const adaptiveThinking = featureValue(persona, 'adaptiveThinking');
+            const budget = thinkingBudget(persona);
             const options: AmazonBedrockLanguageModelOptions = {
-                additionalModelRequestFields: {
-                    thinking: thinking
-                        ? {
-                              type: adaptiveThinking ? 'adaptive' : 'enabled',
-                              budget_tokens:
-                                  thinking && !adaptiveThinking
-                                      ? ((featureValue(
-                                            persona,
-                                            'thinkingBudget',
-                                        ) as number) ?? 4096)
-                                      : undefined,
-                          }
-                        : undefined,
-                    output_config: {
-                        effort: featureValue(persona, 'effort'),
-                    },
-                },
+                // Generic reasoning fills in the rest of reasoningConfig
+                // Unlike with Anthropic provider, it does not request thinking summaries for us
+                reasoningConfig:
+                    budget !== undefined
+                        ? { type: 'enabled', budgetTokens: budget }
+                        : { display: 'summarized' },
                 anthropicBeta:
-                    thinking && featureValue(persona, 'interleavedThinking')
+                    thinkingEnabled(persona) &&
+                    featureValue(persona, 'interleavedThinking')
                         ? ['interleaved-thinking-2025-05-14']
                         : undefined,
             };
@@ -233,10 +275,11 @@ export function personaToHeaders(
     switch (provider) {
         case 'anthropic':
         case 'vertexAnthropic': {
-            const thinking = featureValue(persona, 'thinking') === true;
+            // Only needed for budget-based thinking; adaptive thinking is always interleaved
             return {
                 'anthropic-beta':
-                    thinking && featureValue(persona, 'interleavedThinking')
+                    thinkingEnabled(persona) &&
+                    featureValue(persona, 'interleavedThinking')
                         ? 'interleaved-thinking-2025-05-14'
                         : undefined,
             };
@@ -267,10 +310,7 @@ export function applyPrefill(
     switch (provider) {
         case 'anthropic': {
             // Anthropic does not support prefill when extended thinking is enabled
-            const thinkingEnabled =
-                featureValue(persona, 'thinking') === true ||
-                featureValue(persona, 'alwaysThinking') === true;
-            if (thinkingEnabled) {
+            if (thinkingEnabled(persona)) {
                 return context;
             }
             // Anthropic supports prefill by adding a partial assistant message

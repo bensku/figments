@@ -1,9 +1,10 @@
 import { getKey, type Row, update, upsert } from '@bensku/y-query';
 import {
     generateText,
+    isStepCount,
     type ModelMessage,
     Output,
-    stepCountIs,
+    type ProviderMetadata,
     streamText,
     wrapLanguageModel,
 } from 'ai';
@@ -29,6 +30,7 @@ import {
     applyPrefill,
     personaToHeaders,
     personaToProviderOptions,
+    personaToReasoning,
     personaToTools,
 } from './feature/adapter';
 import { PROVIDER_QUIRKS } from './feature/quirk';
@@ -180,31 +182,109 @@ export async function generateFragments(
             model: wrappedModel,
             system,
             messages: messagesWithPrefill,
+
             // Get persona's tools, including model features that are represented as AI SDK's tools
             tools: {
                 ...personaToTools(model.config.provider, persona), // Model features to tools
                 ...toolsForPersona(doc, userId, spaceId, persona), // Local (Figments-provided) tools and agents
             },
+
+            // Thinking configuration; AI SDK maps this to what the model supports
+            reasoning: personaToReasoning(model.config.provider, persona),
+
             // Do same for features implemented with provider-specific API options
             providerOptions: personaToProviderOptions(
                 model.config.provider,
                 persona,
             ),
+
             // And for headers to e.g. enable beta features
             headers: personaToHeaders(model.config.provider, persona),
-            // Enable raw chunks to access web search citations (AI SDK filters them out)
-            includeRawChunks: true,
-            stopWhen: stepCountIs(persona.maxToolCalls),
+
+            stopWhen: isStepCount(persona.maxToolCalls),
+
+            include: {
+                rawChunks: true,
+            },
         });
 
         // Stream parts and create/update fragments as needed
         let current: Row<typeof FragmentTable> | null = null;
         // Track citations for current text block (source events arrive before text-end)
         let currentBlockCitations: Citation[] = [];
+        // Provider metadata (thinking signatures, encrypted reasoning, item ids...)
+        // of the current text/reasoning block. This must be sent back as-is,
+        // or providers may reject the reconstructed history.
+        // Mirrors how AI SDK builds response messages: last non-null metadata
+        // from start/delta/end parts wins.
+        let currentMetadata: ProviderMetadata | undefined;
+
+        /**
+         * Finishes the current text or reasoning block, persisting its
+         * provider metadata (and citations, for text).
+         */
+        const endBlock = () => {
+            if (!current) return;
+            if (current.data.type === 'thinking') {
+                update(doc, FragmentTable, {
+                    key: current.key,
+                    data: {
+                        type: 'thinking',
+                        providerOptions: currentMetadata,
+                    },
+                });
+            } else if (current.data.type === 'text') {
+                update(doc, FragmentTable, {
+                    key: current.key,
+                    data: {
+                        type: 'text',
+                        providerOptions: currentMetadata,
+                        citations:
+                            currentBlockCitations.length > 0
+                                ? currentBlockCitations
+                                : undefined,
+                    },
+                });
+            }
+            fragments.push(current);
+            current = null;
+            currentMetadata = undefined;
+        };
+
+        /**
+         * Records result of a tool call (successful or not).
+         */
+        const toolResult = (
+            callId: string,
+            toolName: string,
+            output: unknown,
+            providerExecuted: boolean | undefined,
+            providerMetadata: ProviderMetadata | undefined,
+        ) => {
+            if (!providerExecuted) {
+                // Client-side tool results can't be stuffed to same message as their calls
+                // AI SDK emits finish-step only after tool results, so add turn_end ourself
+                if (
+                    fragments[fragments.length - 1]?.data.type !== 'toolResult'
+                ) {
+                    // However, allow putting multiple tool results into one result message
+                    fragments.push(newFragment({ type: 'turn_end' }));
+                }
+            }
+            fragments.push(
+                newFragment({
+                    type: 'toolResult',
+                    callId,
+                    toolName,
+                    output,
+                    providerOptions: providerMetadata,
+                }),
+            );
+        };
 
         const fragments: Row<typeof FragmentTable>[] = [];
         let firstTokenReceived = false;
-        for await (const part of result.fullStream) {
+        for await (const part of result.stream) {
             switch (part.type) {
                 case 'start':
                     newEvent('stream_start'); // We're connected to LLM provider!
@@ -219,6 +299,8 @@ export async function generateFragments(
                     ) {
                         // Definitely do not create new fragments in that case
                         current = prev;
+                        currentMetadata =
+                            part.providerMetadata ?? prev.data.providerOptions;
                         fragments.pop();
                     } else {
                         // Normal reasoning start
@@ -227,6 +309,7 @@ export async function generateFragments(
                             text: new Y.Text(),
                             providerOptions: undefined,
                         });
+                        currentMetadata = part.providerMetadata;
                     }
                     break;
                 }
@@ -241,26 +324,30 @@ export async function generateFragments(
                             part.text.toString(),
                         );
                     } else {
-                        throw new Error(); // Should never happen
+                        throw new Error(
+                            `reasoning-delta outside reasoning block (current: ${current?.data.type})`,
+                        );
                     }
+                    currentMetadata = part.providerMetadata ?? currentMetadata;
                     break;
                 case 'reasoning-end':
-                    if (current) {
-                        fragments.push(current);
+                    if (current?.data.type === 'thinking') {
+                        currentMetadata =
+                            part.providerMetadata ?? currentMetadata;
+                        endBlock();
                     }
-                    current = null;
                     break;
                 case 'text-start':
                     // openaiCompatible may sometimes produce reasoning-end in wrong place
-                    if (current && current.data.type === 'thinking') {
-                        fragments.push(current);
-                        current = null;
+                    if (current?.data.type === 'thinking') {
+                        endBlock();
                     }
                     currentBlockCitations = []; // Reset for new text block
                     current = newFragment({
                         type: 'text',
                         text: new Y.Text(),
                     });
+                    currentMetadata = part.providerMetadata;
                     break;
                 case 'text-delta':
                     if (!firstTokenReceived) {
@@ -273,27 +360,18 @@ export async function generateFragments(
                             part.text.toString(),
                         );
                     } else {
-                        throw new Error(); // Should never happen
+                        throw new Error(
+                            `text-delta outside text block (current: ${current?.data.type})`,
+                        );
                     }
+                    currentMetadata = part.providerMetadata ?? currentMetadata;
                     break;
                 case 'text-end':
-                    if (current) {
-                        fragments.push(current);
+                    if (current?.data.type === 'text') {
+                        currentMetadata =
+                            part.providerMetadata ?? currentMetadata;
+                        endBlock();
                     }
-                    // Attach collected citations to the fragment if any
-                    if (
-                        current?.data.type === 'text' &&
-                        currentBlockCitations.length > 0
-                    ) {
-                        update(doc, FragmentTable, {
-                            key: current.key,
-                            data: {
-                                ...current.data,
-                                citations: currentBlockCitations,
-                            },
-                        });
-                    }
-                    current = null;
                     currentBlockCitations = [];
                     break;
                 case 'tool-call':
@@ -309,33 +387,37 @@ export async function generateFragments(
                             toolName: part.toolName,
                             input: part.input,
                             providerExecuted: part.providerExecuted,
+                            providerOptions: part.providerMetadata,
                         }),
                     );
                     break;
                 case 'tool-result':
-                    if (!part.providerExecuted) {
-                        // Client-side tool results can't be stuffed to same message as their calls
-                        // For whatever reason, AI SDK does NOT emit finish-step
-                        // So let's just add turn_end ourself
-                        if (
-                            fragments[fragments.length - 1]?.data.type !==
-                            'toolResult'
-                        ) {
-                            // However, allow putting multiple tool results into one result message
-                            fragments.push(
-                                newFragment({
-                                    type: 'turn_end',
-                                }),
-                            );
-                        }
-                    }
-                    fragments.push(
-                        newFragment({
-                            type: 'toolResult',
-                            callId: part.toolCallId,
-                            toolName: part.toolName,
-                            output: part.output,
-                        }),
+                    // Preliminary results (from streaming tools) are superseded by final one
+                    if (part.preliminary) break;
+                    toolResult(
+                        part.toolCallId,
+                        part.toolName,
+                        part.output,
+                        part.providerExecuted,
+                        part.providerMetadata,
+                    );
+                    break;
+                case 'tool-error':
+                    // Failed tool calls (including invalid calls by the model) still need a result
+                    // The error is fed back to the model, so history must contain it
+                    // Output is replaced with properly formatted one from response messages
+                    toolResult(
+                        part.toolCallId,
+                        part.toolName,
+                        {
+                            type: 'error-text',
+                            value:
+                                part.error instanceof Error
+                                    ? part.error.message
+                                    : String(part.error),
+                        },
+                        part.providerExecuted,
+                        part.providerMetadata,
                     );
                     break;
                 case 'source': {
@@ -392,7 +474,7 @@ export async function generateFragments(
 
         // Capture token usage if the provider reported it
         try {
-            const usage = await result.totalUsage;
+            const usage = await result.usage;
             inputTokens = usage.inputTokens;
             cachedInputTokens = usage.inputTokenDetails.cacheReadTokens;
             outputTokens = usage.outputTokens;
@@ -403,16 +485,15 @@ export async function generateFragments(
             );
         }
 
-        // Backfill data that was not available during streaming to parts
-        // This is mostly to work around AI SDK's various bugs...
-        const output = (await result.response).messages;
+        // Backfill tool data that was not available during streaming
+        // Text and reasoning metadata was already captured from stream, matched by block id
+        // Tool calls/results are matched by their ids here, which is equally reliable
+        const output = await result.responseMessages;
 
         // Index existing fragments by their natural keys
         type Fragment = NonNullable<(typeof fragments)[0]>;
         const toolCalls = new Map<string, Fragment>();
         const toolResults = new Map<string, Fragment>();
-        const textQueue: Fragment[] = [];
-        const reasoningQueue: Fragment[] = [];
 
         for (const frag of fragments) {
             if (!frag) continue;
@@ -422,12 +503,6 @@ export async function generateFragments(
                     break;
                 case 'toolResult':
                     toolResults.set(frag.data.callId, frag);
-                    break;
-                case 'text':
-                    textQueue.push(frag);
-                    break;
-                case 'thinking':
-                    reasoningQueue.push(frag);
                     break;
             }
         }
@@ -457,36 +532,23 @@ export async function generateFragments(
             for (const part of msg.content) {
                 if (typeof part !== 'object') continue;
 
-                if (part.type === 'reasoning') {
-                    const frag = reasoningQueue.shift();
-                    if (frag) {
-                        update(doc, FragmentTable, {
-                            key: frag.key,
-                            data: {
-                                type: 'thinking',
-                                providerOptions: part.providerOptions,
-                            },
-                        });
-                    } else {
-                        // If we're merging reasoning blocks to each other, backfilling data to them will fail
-                        // Hopefully the provider does not mind!
-                        if (!quirks.includes('repeat-reasoning-ends')) {
-                            throw new Error(); // Should never happen
-                        }
-                    }
-                } else if (part.type === 'tool-call') {
+                if (part.type === 'tool-call') {
                     const frag = toolCalls.get(part.toolCallId);
                     if (frag) {
                         update(doc, FragmentTable, {
                             key: frag.key,
                             data: {
                                 type: 'toolCall',
+                                // For invalid tool calls, AI SDK replaces unparseable input with {}
+                                input: part.input,
                                 providerExecuted: part.providerExecuted,
                                 providerOptions: part.providerOptions,
                             },
                         });
                     } else {
-                        throw new Error(); // Should never happen
+                        throw new Error(
+                            `tool call ${part.toolCallId} missing from stream`,
+                        );
                     }
                 } else if (part.type === 'tool-result') {
                     const resultFrag = toolResults.get(part.toolCallId);
@@ -515,7 +577,9 @@ export async function generateFragments(
                                 callFrag,
                             );
                         } else {
-                            throw new Error(); // Should never happen!
+                            throw new Error(
+                                `tool result ${part.toolCallId} has no matching tool call`,
+                            );
                         }
                     }
                 }

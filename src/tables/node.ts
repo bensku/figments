@@ -141,6 +141,7 @@ export const FragmentTable = table(
                 type: z.literal('text'),
                 text: z.instanceof(Y.Text).meta({ syncAs: Y.Text }),
                 citations: z.array(Citation).optional(),
+                providerOptions: z.any().optional(),
             }),
             z.object({
                 type: z.literal('file'),

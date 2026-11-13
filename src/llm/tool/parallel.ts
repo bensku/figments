@@ -77,7 +77,8 @@ interface ParallelExtractResponse {
 registerTool('parallel_web_search', SearchToolConfig, (config) => {
     return tool<
         z.infer<typeof ParallelWebSearchInputSchema>,
-        z.infer<typeof ParallelWebSearchOutputSchema>
+        z.infer<typeof ParallelWebSearchOutputSchema>,
+        Record<string, unknown>
     >({
         description:
             "Search the web for current information using Parallel's AI search. Returns excerpts of relevant web pages. Use this for finding up-to-date information, news, research, and facts.",
@@ -135,7 +136,8 @@ registerTool('parallel_web_search', SearchToolConfig, (config) => {
 registerTool('parallel_web_fetch', ExtractToolConfig, (config) => {
     return tool<
         z.infer<typeof ParallelWebFetchInputSchema>,
-        z.infer<typeof ParallelWebFetchOutputSchema>
+        z.infer<typeof ParallelWebFetchOutputSchema>,
+        Record<string, unknown>
     >({
         description:
             "Fetch and extract content from specific web pages using Parallel's extract API. Returns page content as markdown. Use this when you have specific URLs to read, rather than searching for information.",

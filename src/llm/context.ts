@@ -84,6 +84,15 @@ async function toMessages(
     const allParts = await Promise.all(
         fragments.map((f) => toPart(userId, spaceId, f, model)),
     );
+    // Text parts may carry signatures tied to reasoning (e.g. Gemini thoughtSignature)
+    // When reasoning is filtered out (e.g. for summarizer model), drop those too
+    if (filterReasoning) {
+        for (const part of allParts) {
+            if (part.type === 'text') {
+                delete part.providerOptions;
+            }
+        }
+    }
     // Filter out reasoning and/or tool use if requested
     const parts = allParts.filter((part) => {
         if (filterReasoning && part.type === 'reasoning') return false;
@@ -151,6 +160,7 @@ async function toPart(
             return {
                 type: 'text',
                 text: data.text.toString(),
+                providerOptions: data.providerOptions,
             };
         case 'thinking':
             return {
