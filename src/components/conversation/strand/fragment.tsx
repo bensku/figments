@@ -16,6 +16,7 @@ import { useSpace } from '@/context/space';
 import { usePersona } from '@/hooks/usePersonas';
 import type { Citation } from '@/llm/citation';
 import type { FragmentTable } from '@/tables/node';
+import { isInlineMediaType } from '@/utils/media-type';
 import {
     GenericToolCallRenderer,
     GenericToolResultRenderer,
@@ -316,7 +317,10 @@ interface ToolCallFragmentProps extends FragmentProps<'toolCall'> {
 
 export function ToolCallFragment({ fragment, result }: ToolCallFragmentProps) {
     const { toolName, input } = fragment.data;
-    const SpecialRenderer = toolCallRenderers[toolName];
+    // Tool names come from models; don't look up e.g. "constructor"
+    const SpecialRenderer = Object.hasOwn(toolCallRenderers, toolName)
+        ? toolCallRenderers[toolName]
+        : undefined;
     const agentPersona = usePersona(toolName);
 
     if (SpecialRenderer) {
@@ -369,7 +373,10 @@ function WarningFragment({ fragment }: FragmentProps<'warning'>) {
 
 function FileFragment({ fragment }: FragmentProps<'file'>) {
     const { spaceId } = useSpace();
-    const isImage = fragment.data.mediaType.startsWith('image/');
+    // Other images, e.g. SVG, are served as downloads only
+    const isImage =
+        fragment.data.mediaType.startsWith('image/') &&
+        isInlineMediaType(fragment.data.mediaType);
     const src = `/api/attachment/${spaceId}/${fragment.data.attachmentId}?type=${encodeURIComponent(fragment.data.mediaType)}`;
 
     if (isImage) {

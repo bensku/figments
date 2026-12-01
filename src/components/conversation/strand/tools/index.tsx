@@ -1,11 +1,5 @@
 import type { ReactNode } from 'react';
-import type z from 'zod';
-import {
-    ParallelWebFetchInputSchema,
-    ParallelWebFetchOutputSchema,
-    ParallelWebSearchInputSchema,
-    ParallelWebSearchOutputSchema,
-} from '@/llm/tool/parallel-schema';
+import z from 'zod';
 import {
     AnthropicWebFetchCallRenderer,
     AnthropicWebFetchInputSchema,
@@ -17,8 +11,14 @@ import {
     AnthropicWebSearchResultSchema,
 } from './anthropic-web-search';
 import { GenericToolCallRenderer, GenericToolResultRenderer } from './generic';
-import { ParallelWebFetchCallRenderer } from './parallel-web-fetch';
-import { ParallelWebSearchCallRenderer } from './parallel-web-search';
+import {
+    BashCallRenderer,
+    BashInputSchema,
+    JsCallRenderer,
+    JsInputSchema,
+    LoadSkillCallRenderer,
+    LoadSkillInputSchema,
+} from './sandbox';
 import type { ToolCallRenderer, ToolResultRenderer } from './shared';
 
 export { GenericToolCallRenderer, GenericToolResultRenderer };
@@ -84,6 +84,8 @@ function withCallValidation<I, R>(
     };
 }
 
+const ANY_RESULT = z.unknown();
+
 export const toolCallRenderers: Record<string, ToolCallRenderer> = {
     web_search: withCallValidation(
         'web_search',
@@ -97,16 +99,19 @@ export const toolCallRenderers: Record<string, ToolCallRenderer> = {
         AnthropicWebFetchResultSchema,
         AnthropicWebFetchCallRenderer,
     ),
-    parallel_web_search: withCallValidation(
-        'parallel_web_search',
-        ParallelWebSearchInputSchema,
-        ParallelWebSearchOutputSchema,
-        ParallelWebSearchCallRenderer,
+    // Sandbox access. Their results come in several shapes (text, errors,
+    // files), which the renderers handle themselves.
+    bash: withCallValidation(
+        'bash',
+        BashInputSchema,
+        ANY_RESULT,
+        BashCallRenderer,
     ),
-    parallel_web_fetch: withCallValidation(
-        'parallel_web_fetch',
-        ParallelWebFetchInputSchema,
-        ParallelWebFetchOutputSchema,
-        ParallelWebFetchCallRenderer,
+    js: withCallValidation('js', JsInputSchema, ANY_RESULT, JsCallRenderer),
+    load_skill: withCallValidation(
+        'load_skill',
+        LoadSkillInputSchema,
+        ANY_RESULT,
+        LoadSkillCallRenderer,
     ),
 };

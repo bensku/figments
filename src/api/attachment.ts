@@ -1,11 +1,8 @@
 import { checkAccess } from '@/auth/acl';
 import { requireUser } from '@/auth/hook';
 import { validateId } from '@/auth/user';
-import {
-    isSafeMimeType,
-    loadAttachment,
-    saveAttachment,
-} from '@/llm/attachment';
+import { loadAttachment, saveAttachment } from '@/llm/attachment';
+import { isInlineMediaType, normalizeMediaType } from '@/utils/media-type';
 import { router } from './router';
 
 export const attachmentRoutes = router({
@@ -24,13 +21,7 @@ export const attachmentRoutes = router({
         const url = new URL(req.url);
 
         // y-query data describes what type this is
-        const mimeType = url.searchParams.get('type');
-        if (!isSafeMimeType(mimeType)) {
-            // But permit only safe types to prevent users from XSSing themself
-            // in case they're somehow convinced to upload dangerous attachments
-            // (plus this is very important if sharing is ever implemented!)
-            return new Response('type not allowed', { status: 400 });
-        }
+        const mimeType = normalizeMediaType(url.searchParams.get('type'));
         const content = await loadAttachment(
             session.user.id,
             spaceId,
@@ -41,8 +32,23 @@ export const attachmentRoutes = router({
             return new Response('not found', { status: 404 });
         }
 
+        if (isInlineMediaType(mimeType)) {
+            return new Response(content, {
+                headers: {
+                    'Content-Type': mimeType,
+                    'X-Content-Type-Options': 'nosniff',
+                },
+            });
+        }
+        // Anything else could be e.g. HTML that runs scripts as us, so it
+        // can only be downloaded. This is very important if sharing is ever
+        // implemented, but also prevents users from XSSing themself.
         return new Response(content, {
-            headers: { 'Content-Type': mimeType },
+            headers: {
+                'Content-Type': 'application/octet-stream',
+                'Content-Disposition': 'attachment',
+                'X-Content-Type-Options': 'nosniff',
+            },
         });
     },
 
@@ -60,18 +66,10 @@ export const attachmentRoutes = router({
         const formData = await req.formData();
         const file = formData.get('file');
         if (!file || typeof file === 'string') {
-            return Response.json(
-                { error: 'missing file or type' },
-                { status: 400 },
-            );
+            return Response.json({ error: 'missing file' }, { status: 400 });
         }
-        const mimeType = file.type;
-        if (!isSafeMimeType(mimeType)) {
-            return Response.json(
-                { error: 'disallowed mime type' },
-                { status: 400 },
-            );
-        }
+        // Any type is fine; what browsers may display is decided when serving
+        const mimeType = normalizeMediaType(file.type);
 
         const id = await saveAttachment(
             session.user.id,

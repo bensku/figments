@@ -44,6 +44,14 @@ export function GeneralSettings({ userDoc }: GeneralSettingsProps) {
                     onChange={(v) => updateSetting('showReplySuggestions', v)}
                 />
 
+                <SettingToggle
+                    label="Show Code Execution"
+                    description="Display code that models run in their sandboxes; tools called by the code are always shown"
+                    checked={settings.showCodeExecution!}
+                    defaultValue={true}
+                    onChange={(v) => updateSetting('showCodeExecution', v)}
+                />
+
                 <SettingSelect
                     label="Enter Key Behavior"
                     value={settings.sendMessageOn!}

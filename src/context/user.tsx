@@ -1,3 +1,4 @@
+import type { HocuspocusProvider } from '@hocuspocus/provider';
 import {
     createContext,
     type ReactNode,
@@ -12,6 +13,10 @@ interface UserContextValue {
     userId: string;
     displayName: string;
     userDoc: Y.Doc | null;
+    /**
+     * Connection of userDoc, for sending messages to server.
+     */
+    userProvider: HocuspocusProvider | null;
 }
 
 const UserContext = createContext<UserContextValue | null>(null);
@@ -28,18 +33,24 @@ export function UserProvider({
     children,
 }: UserProviderProps) {
     const [userDoc, setUserDoc] = useState<Y.Doc | null>(null);
+    const [userProvider, setUserProvider] = useState<HocuspocusProvider | null>(
+        null,
+    );
 
     useEffect(() => {
         const connection = createHocuspocusConnection({
             name: `${userId}/config`,
         });
         setUserDoc(connection.doc);
+        setUserProvider(connection.provider);
 
         return () => connection.destroy();
     }, [userId]);
 
     return (
-        <UserContext.Provider value={{ userId, displayName, userDoc }}>
+        <UserContext.Provider
+            value={{ userId, displayName, userDoc, userProvider }}
+        >
             {children}
         </UserContext.Provider>
     );

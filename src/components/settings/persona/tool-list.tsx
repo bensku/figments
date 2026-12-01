@@ -1,11 +1,16 @@
 import type { ToolConfig } from '@/config/schema';
 import type { ToolMeta } from '@/llm/tool/types';
-import { SPACING } from './styles';
+import { PickerList } from './picker-list';
 import { ToolFieldControl } from './tool-controls';
 
 interface ToolListProps {
     tools: ToolMeta[];
     values: ToolConfig[];
+    /**
+     * Tools that are enabled even if they are not selected, because skills
+     * use them; names of those skills by tool id.
+     */
+    enabledBySkills?: Record<string, string[]>;
     onEnable: (toolId: string) => void;
     onDisable: (toolId: string) => void;
     onUpdateOption: (toolId: string, key: string, value: unknown) => void;
@@ -13,16 +18,17 @@ interface ToolListProps {
     isReadOnly: boolean;
 }
 
-function formatToolName(id: string): string {
-    return id
-        .split('_')
-        .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-        .join(' ');
+/**
+ * Shortens a tool description to its first line.
+ */
+function summary(description: string): string {
+    return description.trim().split('\n', 1)[0] ?? '';
 }
 
 export function ToolList({
     tools,
     values,
+    enabledBySkills = {},
     onEnable,
     onDisable,
     onUpdateOption,
@@ -54,60 +60,78 @@ export function ToolList({
     };
 
     return (
-        <div className={SPACING.SECTION_GAP}>
-            {tools.map((tool) => {
+        <PickerList
+            id="tool"
+            noun="tools"
+            isReadOnly={isReadOnly}
+            onToggle={(toolId, checked) =>
+                checked ? onEnable(toolId) : onDisable(toolId)
+            }
+            items={tools.map((tool) => {
                 const enabled = isToolEnabled(tool.id);
-                return (
-                    <div key={tool.id} className={SPACING.SECTION_GAP_XS}>
-                        <div className="flex items-center gap-2">
-                            <input
-                                id={`tool-${tool.id}`}
-                                type="checkbox"
-                                checked={enabled}
-                                onChange={(e) =>
-                                    e.target.checked
-                                        ? onEnable(tool.id)
-                                        : onDisable(tool.id)
-                                }
-                                disabled={isReadOnly}
-                                className="w-3.5 h-3.5 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                            />
-                            <label
-                                htmlFor={`tool-${tool.id}`}
-                                className="text-xs font-medium text-gray-700"
-                            >
-                                {formatToolName(tool.id)}
-                            </label>
-                        </div>
-                        {enabled && tool.fields.length > 0 && (
-                            <div className="ml-5.5 pl-2 border-l border-gray-200 space-y-2">
-                                {tool.fields.map((field) => (
-                                    <ToolFieldControl
-                                        key={field.key}
-                                        field={field}
-                                        value={getFieldValue(tool.id, field)}
-                                        isCustomized={isFieldCustomized(
-                                            tool.id,
-                                            field.key,
-                                        )}
-                                        onChange={(value) =>
-                                            onUpdateOption(
+                const skills =
+                    !enabled && Object.hasOwn(enabledBySkills, tool.id)
+                        ? (enabledBySkills[tool.id] ?? [])
+                        : [];
+                const skillNote =
+                    skills.length > 0
+                        ? `Enabled by ${skills.length === 1 ? 'skill' : 'skills'} ${skills.join(', ')}.`
+                        : undefined;
+                return {
+                    id: tool.id,
+                    name: tool.id,
+                    description: summary(tool.description),
+                    checked: enabled,
+                    implied: skills.length > 0,
+                    expandOnCheck: tool.fields.length > 0,
+                    badges: skillNote
+                        ? [{ label: 'via skill', title: skillNote }]
+                        : [],
+                    details: (
+                        <>
+                            {skillNote && (
+                                <p className="text-xs text-gray-400">
+                                    {skillNote}
+                                    {tool.fields.length > 0 &&
+                                        ' Select to change its options.'}
+                                </p>
+                            )}
+                            {enabled && tool.fields.length > 0 && (
+                                <div className="pl-2 border-l border-gray-200 space-y-2">
+                                    {tool.fields.map((field) => (
+                                        <ToolFieldControl
+                                            key={field.key}
+                                            field={field}
+                                            value={getFieldValue(
+                                                tool.id,
+                                                field,
+                                            )}
+                                            isCustomized={isFieldCustomized(
                                                 tool.id,
                                                 field.key,
-                                                value,
-                                            )
-                                        }
-                                        onReset={() =>
-                                            onResetOption(tool.id, field.key)
-                                        }
-                                        disabled={isReadOnly}
-                                    />
-                                ))}
-                            </div>
-                        )}
-                    </div>
-                );
+                                            )}
+                                            onChange={(value) =>
+                                                onUpdateOption(
+                                                    tool.id,
+                                                    field.key,
+                                                    value,
+                                                )
+                                            }
+                                            onReset={() =>
+                                                onResetOption(
+                                                    tool.id,
+                                                    field.key,
+                                                )
+                                            }
+                                            disabled={isReadOnly}
+                                        />
+                                    ))}
+                                </div>
+                            )}
+                        </>
+                    ),
+                };
             })}
-        </div>
+        />
     );
 }

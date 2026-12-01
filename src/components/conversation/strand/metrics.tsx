@@ -1,9 +1,11 @@
 import {
+    Box,
     Clock,
     Database,
     Gauge,
     Hash,
     MoreHorizontal,
+    Save,
     Wifi,
     Zap,
 } from 'lucide-react';
@@ -48,11 +50,15 @@ interface PopoverRowProps {
     icon: ReactNode;
     label: string;
     value: string;
+    /** Whether this is a part of the row above. */
+    nested?: boolean;
 }
 
-function PopoverRow({ icon, label, value }: PopoverRowProps) {
+function PopoverRow({ icon, label, value, nested }: PopoverRowProps) {
     return (
-        <div className="flex items-center gap-2 px-2 py-1">
+        <div
+            className={`flex items-center gap-2 py-1 pr-2 ${nested ? 'pl-6' : 'pl-2'}`}
+        >
             <span className="text-gray-400 inline-flex">{icon}</span>
             <span className="text-gray-500 flex-1">{label}</span>
             <span className="text-gray-700 font-medium tabular-nums">
@@ -64,18 +70,18 @@ function PopoverRow({ icon, label, value }: PopoverRowProps) {
 
 function MetricsPopover({ metrics }: { metrics: NodeMetrics }) {
     const rows: PopoverRowProps[] = [];
+    if (metrics.sandboxSetup !== undefined) {
+        rows.push({
+            icon: <Box className="w-3 h-3" aria-hidden="true" />,
+            label: 'Sandbox setup',
+            value: formatMs(metrics.sandboxSetup),
+        });
+    }
     if (metrics.contextPrep !== undefined) {
         rows.push({
             icon: <Database className="w-3 h-3" aria-hidden="true" />,
             label: 'Context prep',
             value: formatMs(metrics.contextPrep),
-        });
-    }
-    if (metrics.providerHandshake !== undefined) {
-        rows.push({
-            icon: <Wifi className="w-3 h-3" aria-hidden="true" />,
-            label: 'Provider handshake',
-            value: formatMs(metrics.providerHandshake),
         });
     }
     if (metrics.ttft !== undefined) {
@@ -85,11 +91,27 @@ function MetricsPopover({ metrics }: { metrics: NodeMetrics }) {
             value: formatMs(metrics.ttft),
         });
     }
+    if (metrics.providerHandshake !== undefined) {
+        // Part of TTFT, so shown under it
+        rows.push({
+            icon: <Wifi className="w-3 h-3" aria-hidden="true" />,
+            label: 'Provider handshake',
+            value: formatMs(metrics.providerHandshake),
+            nested: metrics.ttft !== undefined,
+        });
+    }
     if (metrics.generation !== undefined) {
         rows.push({
             icon: <Clock className="w-3 h-3" aria-hidden="true" />,
             label: 'Generation time',
             value: formatMs(metrics.generation),
+        });
+    }
+    if (metrics.sandboxSave !== undefined) {
+        rows.push({
+            icon: <Save className="w-3 h-3" aria-hidden="true" />,
+            label: 'Sandbox save',
+            value: formatMs(metrics.sandboxSave),
         });
     }
     if (metrics.tokensPerSecond !== undefined) {

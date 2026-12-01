@@ -8,6 +8,7 @@ import {
 import type z from 'zod';
 import type { PersonaConfig } from '@/config/schema';
 import type { Feature } from '@/llm/feature';
+import type { SkillMetadata } from '@/llm/skill/types';
 import type { ToolMeta } from '@/llm/tool/types';
 
 type Persona = z.output<typeof PersonaConfig>;
@@ -22,6 +23,7 @@ interface InstanceData {
     personas: Persona[];
     models: Model[];
     tools: ToolMeta[];
+    skills: SkillMetadata[];
 }
 
 interface InstanceContextValue {
@@ -54,9 +56,13 @@ export function InstanceProvider({ children }: InstanceProviderProps) {
                 if (!res.ok) throw new Error('Failed to fetch instance tools');
                 return res.json() as Promise<ToolMeta[]>;
             }),
+            fetch('/api/instance/skills').then((res) => {
+                if (!res.ok) throw new Error('Failed to fetch instance skills');
+                return res.json() as Promise<SkillMetadata[]>;
+            }),
         ])
-            .then(([personas, models, tools]) =>
-                setData({ personas, models, tools }),
+            .then(([personas, models, tools, skills]) =>
+                setData({ personas, models, tools, skills }),
             )
             .catch(console.error)
             .finally(() => setLoading(false));

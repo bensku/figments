@@ -22,6 +22,7 @@ import {
 import { ChoiceTable, type NodeTable } from '@/tables/node';
 import { type Persona, PersonaSelectionTable } from '@/tables/persona';
 import { UserSettingsTable } from '@/tables/user';
+import { normalizeMediaType } from '@/utils/media-type';
 import { type FileAttachment, useSendMessage } from '../hooks/useSendMessage';
 
 async function uploadFile(
@@ -156,7 +157,8 @@ export function MessageInput({
             )
             .map((f) => ({
                 id: f.id,
-                mediaType: f.file.type || 'application/octet-stream',
+                // Same as what the server stored it as
+                mediaType: normalizeMediaType(f.file.type),
                 filename: f.file.name,
             }));
 

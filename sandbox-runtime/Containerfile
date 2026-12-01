@@ -1,0 +1,68 @@
+# Sandbox image for AI agents. It does not have Internet access by default,
+# so everything the agent might need must be installed here.
+#
+# Build with `bun sandbox:build`, which provides sandbox-guest build context.
+
+# Bundle sandbox-guest, which host talks to (e.g. to run agent's JS code), so
+# that its dependencies don't mix with packages installed for the agent
+FROM docker.io/oven/bun:1.4.4-slim AS sandbox-guest-build
+WORKDIR /sandbox-guest
+COPY --from=sandbox-guest package.json bun.lock ./
+RUN bun install --frozen-lockfile
+COPY --from=sandbox-guest src ./src
+RUN bun run build
+
+FROM docker.io/library/python:3.13-slim-trixie
+
+# Install Bun. Our tool calling uses Javascript on Bun
+COPY --from=docker.io/oven/bun:1.4.4-slim /usr/local/bin/bun /usr/local/bin/bun
+
+# Install misc tools that AI might want to use
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        # Init process (PID 1) that starts sandbox-boot, see src/sandbox/builtin-vm.ts
+        tini \
+        # General CLI tools
+        git file tree less patch bc jq ripgrep curl wget ca-certificates sqlite3 \
+        procps bsdextrautils moreutils xxd \
+        # Structured data (CSV, JSON, XML)
+        miller datamash xmlstarlet libxml2-utils \
+        # Archives
+        zip unzip xz-utils bzip2 zstd p7zip-full \
+        # Documents, images and media
+        poppler-utils qpdf imagemagick graphviz librsvg2-bin libimage-exiftool-perl zbar-tools \
+        # C compiler. Headers are also needed by Bun's built-in TinyCC (bun:ffi cc)
+        tcc libc6-dev \
+        # Pango for WeasyPrint (HTML to PDF)
+        libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 \
+        # Fonts, for charts and generated documents
+        fonts-dejavu fonts-noto-core fonts-liberation \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install pinned Python packages globally. See requirements.in for how to update them.
+# Bytecode is precompiled to speed up imports in freshly created sandboxes.
+COPY requirements.txt /tmp/requirements.txt
+RUN --mount=from=ghcr.io/astral-sh/uv:0.13.7,source=/uv,target=/bin/uv \
+    UV_COMPILE_BYTECODE=1 uv pip install --system --no-cache --require-hashes -r /tmp/requirements.txt \
+    && rm /tmp/requirements.txt
+
+# Install pinned JS packages. /node_modules makes them importable from any directory.
+# Also add build-artifact command, which bundles web pages into self-contained HTML files.
+COPY js/package.json js/bun.lock js/build-artifact.ts /opt/js/
+# Source maps and Tailwind binaries for other platforms are deleted to save space.
+# Type declarations are kept, so that the agent can check what APIs libraries have.
+RUN cd /opt/js && bun install --frozen-lockfile --production --linker hoisted \
+    && find node_modules -name '*.map' -type f -delete \
+    && find node_modules -name 'tailwindcss-oxide.*.node' ! -name "*.linux-$(bun -p process.arch)-gnu.node" -delete \
+    && rm -rf /root/.bun/install/cache \
+    && ln -s /opt/js/node_modules /node_modules \
+    && chmod +x build-artifact.ts \
+    && ln -s /opt/js/build-artifact.ts /usr/local/bin/build-artifact
+
+# sandbox-guest is started by sandbox-boot
+COPY --from=sandbox-guest-build /sandbox-guest/dist /opt/sandbox-guest
+RUN chmod +x /opt/sandbox-guest/main.js && ln -s /opt/sandbox-guest/main.js /usr/local/bin/sandbox-guest
+COPY --chmod=755 sandbox-boot.sh /usr/local/bin/sandbox-boot
+
+ENV LANG=C.UTF-8 \
+    MPLBACKEND=Agg \
+    PYTHONUNBUFFERED=1

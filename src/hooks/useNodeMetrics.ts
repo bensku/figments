@@ -7,12 +7,19 @@ import { EventTable, NodeTable } from '@/tables/node';
 export interface NodeMetrics {
     /** Time spent loading and preparing context on our side, in ms. */
     contextPrep?: number;
-    /** Time spent connecting to and waiting for the LLM provider, in ms. */
+    /** Time spent creating or restoring the sandbox, in ms. */
+    sandboxSetup?: number;
+    /**
+     * Time from sending request to LLM provider until it responded with
+     * headers, in ms. Part of {@link ttft}.
+     */
     providerHandshake?: number;
-    /** Time to first token (stream_start -> first_token), in ms. */
+    /** Time from sending request to LLM provider until first token, in ms. */
     ttft?: number;
     /** Generation time (first_token -> stream_end), in ms. */
     generation?: number;
+    /** Time spent saving the sandbox after generation, in ms. */
+    sandboxSave?: number;
     /**
      * Total time from generate_start to stream_end, in ms. Falls back to
      * the sum of available subcomponents when either bookend event is
@@ -54,37 +61,49 @@ export function useNodeMetrics(nodeId: string): NodeMetrics {
 
         const generateStart = times.get('generate_start');
         const contextReady = times.get('context_ready');
+        const sandboxReady = times.get('sandbox_ready');
         const streamStart = times.get('stream_start');
         const firstToken = times.get('first_token');
         const streamEnd = times.get('stream_end');
+        const sandboxDone = times.get('sandbox_done');
 
-        const contextPrep =
-            generateStart !== undefined && contextReady !== undefined
-                ? contextReady - generateStart
+        // Sandbox (if any) is set up first; context depends on what is there
+        const sandboxSetup =
+            generateStart !== undefined && sandboxReady !== undefined
+                ? sandboxReady - generateStart
                 : undefined;
+        const contextStart = sandboxReady ?? generateStart;
+        const contextPrep =
+            contextStart !== undefined && contextReady !== undefined
+                ? contextReady - contextStart
+                : undefined;
+        // Request is sent to provider right after that
+        const requestStart = contextReady;
         const providerHandshake =
-            contextReady !== undefined && streamStart !== undefined
-                ? streamStart - contextReady
+            requestStart !== undefined && streamStart !== undefined
+                ? streamStart - requestStart
                 : undefined;
         const ttft =
-            streamStart !== undefined && firstToken !== undefined
-                ? firstToken - streamStart
+            requestStart !== undefined && firstToken !== undefined
+                ? firstToken - requestStart
                 : undefined;
         const generation =
             firstToken !== undefined && streamEnd !== undefined
                 ? streamEnd - firstToken
+                : undefined;
+        const sandboxSave =
+            streamEnd !== undefined && sandboxDone !== undefined
+                ? sandboxDone - streamEnd
                 : undefined;
 
         let totalTime: number | undefined;
         if (generateStart !== undefined && streamEnd !== undefined) {
             totalTime = streamEnd - generateStart;
         } else {
-            const parts = [
-                contextPrep,
-                providerHandshake,
-                ttft,
-                generation,
-            ].filter((x): x is number => x !== undefined);
+            // Handshake is part of TTFT, so don't count it twice
+            const parts = [contextPrep, sandboxSetup, ttft, generation].filter(
+                (x): x is number => x !== undefined,
+            );
             totalTime =
                 parts.length > 0 ? parts.reduce((a, b) => a + b, 0) : undefined;
         }
@@ -102,9 +121,11 @@ export function useNodeMetrics(nodeId: string): NodeMetrics {
 
         return {
             contextPrep,
+            sandboxSetup,
             providerHandshake,
             ttft,
             generation,
+            sandboxSave,
             totalTime,
             tokensPerSecond,
             inputTokens,

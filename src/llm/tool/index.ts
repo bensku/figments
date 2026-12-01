@@ -1,4 +1,5 @@
-import './parallel';
+import './debug';
 
 export * from './api';
+export * from './define';
 export type { ToolFieldMeta, ToolMeta } from './types';

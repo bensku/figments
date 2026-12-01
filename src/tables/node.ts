@@ -64,6 +64,12 @@ export const NodeTable = table(
          * generation. Optional because not all providers report usage.
          */
         outputTokens: z.number().optional(),
+
+        /**
+         * If this node used a sandbox, id of its checkpoint. Descendant nodes
+         * might fork their own sandboxes from this.
+         */
+        sandboxId: z.string().optional(),
     }),
 );
 
@@ -129,6 +135,14 @@ export const FragmentTable = table(
                 input: z.any(),
                 providerExecuted: z.boolean().optional(),
                 providerOptions: z.any().optional(),
+                /**
+                 * Set if the call was made by code that the model ran in
+                 * its sandbox, not by the model itself: id of the model's
+                 * call that ran the code. The model sees only what its code
+                 * outputs, so these calls, and their results, are not part
+                 * of its context; they are stored for display.
+                 */
+                parent: z.string().optional(),
             }),
             z.object({
                 type: z.literal('toolResult'),
@@ -136,6 +150,11 @@ export const FragmentTable = table(
                 toolName: z.string(),
                 output: z.any(),
                 providerOptions: z.any().optional(),
+                /**
+                 * Set if this is a result of a call made by code in
+                 * sandbox, see toolCall.
+                 */
+                parent: z.string().optional(),
             }),
             z.object({
                 type: z.literal('text'),
@@ -206,9 +225,11 @@ export const EventTable = table(
         type: z.enum([
             'generate_start',
             'context_ready',
+            'sandbox_ready',
             'stream_start',
             'first_token',
             'stream_end',
+            'sandbox_done',
         ]),
         time: z.int(),
     }),
@@ -216,7 +237,7 @@ export const EventTable = table(
 
 /**
  * Deletes a node and all its descendants (cascade delete).
- * Also removes all fragments and choices associated with deleted nodes.
+ * Also removes everything else associated with deleted nodes, e.g. fragments.
  * @param doc The Y.Doc to operate on
  * @param nodeKey Key of the node to delete
  * @returns The parent ID of the deleted node (null if parent was 'root')

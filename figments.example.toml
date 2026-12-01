@@ -72,6 +72,9 @@ apiKeyEnv = "OPENROUTER_API_KEY"
 model = "moonshotai/kimi-k2-thinking"
 displayName = "Kimi K2 thinking (OR compat)"
 supportedMediaTypes = []
+# Set to true if the API takes files (e.g. images) in tool results; this lets
+# the model view files of supportedMediaTypes in its sandbox
+toolResultFiles = false
 features = [ "alwaysThinking" ]
 
 [[models]]

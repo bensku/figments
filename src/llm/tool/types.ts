@@ -37,5 +37,6 @@ export type ToolFieldMeta =
 
 export interface ToolMeta {
     id: string;
+    description: string;
     fields: ToolFieldMeta[];
 }

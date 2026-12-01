@@ -1,51 +1,92 @@
-import type { Tool } from 'ai';
-import type * as Y from 'yjs';
 import z from 'zod';
 import type { Persona } from '@/tables/persona';
-import { getPersona } from '../persona';
-import { agentToTool } from './agent';
+import type { Skill } from '../skill';
+import type { ToolDef } from './define';
 import type { ToolFieldMeta, ToolMeta } from './types';
 
-interface ToolEntry {
-    id: string;
-    config: unknown;
-    // biome-ignore lint/suspicious/noExplicitAny: each tool has its own config schema
-    factory: (config: any) => Tool;
-}
+export const ALL_TOOLS: ToolDef[] = [];
+const TOOL_MAP: Map<string, ToolDef> = new Map();
 
-export const ALL_TOOLS: ToolEntry[] = [];
-const TOOL_MAP: Map<string, ToolEntry> = new Map();
-
-export function registerTool<T extends z.ZodObject>(
-    id: string,
-    config: T,
-    factory: (config: z.infer<T>) => Tool,
-) {
-    const entry = { id, config, factory };
-    ALL_TOOLS.push(entry);
-    TOOL_MAP.set(id, entry);
+/**
+ * Defines a tool and registers it, so that personas can enable it.
+ * @param tool Tool definition.
+ * @returns The tool definition.
+ */
+export function registerTool<
+    I extends z.ZodType,
+    O extends z.ZodType,
+    C extends z.ZodObject = z.ZodObject<Record<string, never>>,
+>(tool: ToolDef<I, O, C>): ToolDef<I, O, C> {
+    if (TOOL_MAP.has(tool.name)) {
+        throw new Error(`tool ${tool.name} is already registered`);
+    }
+    // Type parameters are only needed for implementing execute
+    const def = tool as unknown as ToolDef;
+    ALL_TOOLS.push(def);
+    TOOL_MAP.set(tool.name, def);
+    return tool;
 }
 
 /**
- * Gets local tools for given persona, ready to be given to AI SDK.
- * @param doc Current space's Y.Doc.
- * @param userId User id. This and space id are needed to create agent tools,
- * which use these details for access control.
- * @param spaceId Space id. Needed for same reason as user id.
+ * Local tools of a persona.
+ */
+export interface PersonaTools {
+    /**
+     * All tools available to the persona, including those that were enabled
+     * only because a skill uses them.
+     */
+    tools: ToolDef[];
+
+    /**
+     * Subset of tools that the persona explicitly enables. Tools that only
+     * skills brought in are not here; the skills document them instead.
+     */
+    explicit: ToolDef[];
+
+    /**
+     * Unvalidated configurations of tools, by tool name.
+     */
+    configs: Record<string, unknown>;
+}
+
+/**
+ * Gets local tools for given persona.
  * @param persona Persona.
- * @returns Dictionary of tools, possibly empty.
+ * @param skills Skills available to LLM.
+ * @returns Tools and their configurations, possibly none.
  */
 export function toolsForPersona(
-    doc: Y.Doc,
-    userId: string,
-    spaceId: string,
     persona: Persona,
-): Record<string, Tool> {
-    const tools: Record<string, Tool> = {};
-    // Client-side (i.e. Figments-executed) tools
+    skills: Skill[],
+): PersonaTools {
+    const tools = new Map<string, ToolDef>();
+    const configs: Record<string, unknown> = {};
+
+    // By default, add tools used by skills
+    // Skills CANNOT set options for tools!
+    if (persona.skills.enableTools) {
+        for (const skill of skills) {
+            for (const name of skill.allowedTools) {
+                const tool = TOOL_MAP.get(name);
+                if (!tool) {
+                    console.warn(
+                        'Tool',
+                        name,
+                        'recommended by skill',
+                        skill.name,
+                        'does not exist',
+                    );
+                    continue;
+                }
+                tools.set(tool.name, tool);
+            }
+        }
+    }
+
+    // Add explicitly enabled tools and their options
     for (const config of persona.tools) {
-        const entry = TOOL_MAP.get(config.tool);
-        if (!entry) {
+        const tool = TOOL_MAP.get(config.tool);
+        if (!tool) {
             console.warn(
                 'Tool',
                 config.tool,
@@ -55,32 +96,24 @@ export function toolsForPersona(
             );
             continue;
         }
-        // TODO validate tool config against schema somewhere (at boot?), but not here!
-        tools[config.tool] = entry.factory(config);
+        tools.set(tool.name, tool);
+        configs[tool.name] = config.options;
     }
 
-    // Agents using the agent tool
-    if (persona.agentCallMode === 'tool') {
-        // One tool per agent
-        for (const agentId of persona.agents) {
-            const agent = getPersona(doc, agentId);
-            if (agent) {
-                tools[agentId] = agentToTool(agent, doc, userId, spaceId);
-            } else {
-                console.warn(
-                    'Agent',
-                    agentId,
-                    'used by persona',
-                    persona.key,
-                    'does not exist',
-                );
-            }
-        }
-    }
-
-    return tools;
+    // Guarantee tool ordering to avoid blowing input caches
+    const sorted = tools
+        .values()
+        .toArray()
+        .sort((a, b) => a.name.localeCompare(b.name));
+    return {
+        tools: sorted,
+        // Explicitly enabled tools are exactly the ones that have a config entry
+        explicit: sorted.filter((tool) => Object.hasOwn(configs, tool.name)),
+        configs,
+    };
 }
 
+// poking at zod internals, what could go wrong?
 function introspectField(key: string, schema: unknown): ToolFieldMeta | null {
     let inner = schema;
     let defaultValue: unknown;
@@ -183,15 +216,16 @@ function introspectField(key: string, schema: unknown): ToolFieldMeta | null {
  * Returns metadata for all registered tools, suitable for sending to the client.
  */
 export function toolMetadata(): ToolMeta[] {
-    return ALL_TOOLS.map((entry) => {
-        const schema = entry.config as z.ZodObject;
+    return ALL_TOOLS.map((tool) => {
         const fields: ToolFieldMeta[] = [];
-        for (const [key, fieldSchema] of Object.entries(schema.shape)) {
+        for (const [key, fieldSchema] of Object.entries(
+            tool.config?.shape ?? {},
+        )) {
             const field = introspectField(key, fieldSchema);
             if (field) {
                 fields.push(field);
             }
         }
-        return { id: entry.id, fields };
+        return { id: tool.name, description: tool.description, fields };
     });
 }

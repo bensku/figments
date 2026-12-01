@@ -1,57 +1,43 @@
 import { validateId } from '@/auth/user';
 import { BLOBS } from '@/utils/blob';
-
-const TEXT_FILES = new Set([
-    'text/plain',
-    'text/markdown',
-    'application/json',
-    'application/x-shellscript',
-]);
-
-const WEB_SAFE_MIME_TYPES = new Set([
-    ...TEXT_FILES.values(),
-    'image/png',
-    'image/jpeg',
-    'image/webp',
-    'application/pdf',
-]);
+import { isTextMediaType, normalizeMediaType } from '@/utils/media-type';
 
 /**
- * Checks if the given MIME type is safe (when it comes to XSS).
- * @param type MIME type.
- * @returns True if MIME type is "safe".
+ * Gets where an attachment is stored. Media type is part of the path, so
+ * that an attachment can't be loaded as a different type than it was saved
+ * as; blob storage has no metadata to keep it in.
  */
-export function isSafeMimeType(type: string | null): type is string {
-    if (type === null) {
-        return false;
-    }
-    return WEB_SAFE_MIME_TYPES.has(type);
+function blobPath(
+    userId: string,
+    spaceId: string,
+    attachmentId: string,
+    mimeType: string,
+): string {
+    validateId(userId, 'user id');
+    validateId(spaceId, 'space id');
+    validateId(attachmentId, 'attachment id');
+    // Normalized types have no characters that are unsafe in paths
+    return `uploads/${userId}/${spaceId}/${attachmentId}.${normalizeMediaType(mimeType)}`;
 }
 
 /**
- * Saves user-provided attachment.
+ * Saves an attachment, e.g. one that user provided.
  * @param spaceId Space where the attachment is used.
  * @param userId Owner of the attachment.
- * @param mimeType Media type of the data.
- * @param data The actual data from e.g. form upload.
+ * @param mimeType Media type of the data. Any type is allowed; it is
+ * normalized, see normalizeMediaType().
+ * @param data The actual data from e.g. form upload. Its type is not checked
+ * against the media type.
  * @returns Id of the attachment once it has been saved.
  */
 export async function saveAttachment(
     userId: string,
     spaceId: string,
     mimeType: string,
-    data: File,
+    data: File | Uint8Array,
 ) {
-    validateId(userId, 'user id');
-    validateId(spaceId, 'space id');
-    if (!isSafeMimeType(mimeType)) {
-        throw new Error();
-    }
     const attachmentId = crypto.randomUUID();
-    await BLOBS.write(
-        `uploads/${userId}/${spaceId}/${attachmentId}.${mimeType}`,
-        data,
-    );
+    await BLOBS.write(blobPath(userId, spaceId, attachmentId, mimeType), data);
     return attachmentId;
 }
 
@@ -70,15 +56,7 @@ export async function loadAttachment(
     attachmentId: string,
     mimeType: string,
 ): Promise<ArrayBuffer | null> {
-    validateId(userId, 'user id');
-    validateId(spaceId, 'space id');
-    validateId(attachmentId, 'attachment id');
-    if (!isSafeMimeType(mimeType)) {
-        throw new Error();
-    }
-    return BLOBS.read(
-        `uploads/${userId}/${spaceId}/${attachmentId}.${mimeType}`,
-    );
+    return BLOBS.read(blobPath(userId, spaceId, attachmentId, mimeType));
 }
 
 export function tryConvertToText(
@@ -86,7 +64,7 @@ export function tryConvertToText(
     mimeType: string,
     name: string,
 ) {
-    if (TEXT_FILES.has(mimeType)) {
+    if (isTextMediaType(mimeType)) {
         return wrap(new TextDecoder().decode(data), name);
     }
     // For unsupported file types, let the model know metadata and that it couldn't process the file
@@ -100,4 +78,15 @@ function wrap(content: string, fileName: string): string {
 ${content}
 </content>
 </file>`;
+}
+
+/**
+ * Deletes all attachments of a space.
+ * @param userId Owner of the attachments.
+ * @param spaceId Space where the attachments were used.
+ */
+export async function deleteAttachments(userId: string, spaceId: string) {
+    validateId(userId, 'user id');
+    validateId(spaceId, 'space id');
+    await BLOBS.deleteDir(`uploads/${userId}/${spaceId}`);
 }

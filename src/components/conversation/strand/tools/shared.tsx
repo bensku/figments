@@ -18,13 +18,22 @@ export function ToolExpandButton({
     expanded,
     onToggle,
     canExpand = true,
+    muted = false,
     children,
 }: {
     expanded: boolean;
     onToggle: () => void;
     canExpand?: boolean;
+    /**
+     * De-emphasizes the button, for things that matter less than tool
+     * calls usually do.
+     */
+    muted?: boolean;
     children: ReactNode;
 }) {
+    const color = muted
+        ? `text-gray-400 ${canExpand ? 'hover:text-gray-600 transition-colors hover:[text-shadow:_0_0_8px_rgb(156_163_175_/_0.5)]' : ''}`
+        : `text-amber-700 ${canExpand ? 'hover:text-amber-800 transition-colors hover:[text-shadow:_0_0_8px_rgb(217_119_6_/_0.4)]' : ''}`;
     return (
         <button
             type="button"
@@ -34,7 +43,7 @@ export function ToolExpandButton({
                     onToggle();
                 }
             }}
-            className={`inline-flex items-center gap-1 text-amber-700 max-w-full whitespace-nowrap ${canExpand ? 'hover:text-amber-800 transition-colors hover:[text-shadow:_0_0_8px_rgb(217_119_6_/_0.4)]' : ''}`}
+            className={`inline-flex items-center gap-1 max-w-full whitespace-nowrap ${color}`}
         >
             {canExpand && (
                 <ChevronRight
@@ -43,7 +52,9 @@ export function ToolExpandButton({
                     aria-hidden="true"
                 />
             )}
-            {children}
+            {/* Align by baseline, so that labels in different fonts (e.g.
+                monospace code next to a sans-serif label) line up */}
+            <span className="flex items-baseline min-w-0">{children}</span>
         </button>
     );
 }

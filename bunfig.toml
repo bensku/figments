@@ -2,3 +2,8 @@
 [serve.static]
 plugins = ["bun-plugin-tailwind"]
 env = "BUN_PUBLIC_*"
+[install]
+# Don't install peer dependencies automatically. bun-plugin-tailwind lists
+# bun as one, which would put an older Bun in node_modules/.bin, and
+# package.json scripts would then run with it.
+peer = false

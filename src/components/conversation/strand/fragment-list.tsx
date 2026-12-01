@@ -2,12 +2,15 @@ import { eq, type Row } from '@bensku/y-query';
 import { useQuery, useRow } from '@bensku/y-query-react';
 import { useMemo } from 'react';
 import { useSpaceDoc } from '@/context/space';
+import { useOptionalUser } from '@/context/user';
 import { FragmentTable, NodeTable } from '@/tables/node';
+import { UserSettingsTable } from '@/tables/user';
 import {
     FragmentRenderer,
     TextFragmentGroup,
     ToolCallFragment,
 } from './fragment';
+import { CODE_EXECUTION_TOOLS } from './tools/sandbox';
 
 type Fragment = Row<typeof FragmentTable>;
 type FragmentData = Fragment['data'];
@@ -119,6 +122,18 @@ export function NodeFragmentList({
         'content',
     );
 
+    // User doc is not available e.g. in spaces shared by others; hooks must
+    // be called regardless, so space doc stands in, and the result is unused
+    const userDoc = useOptionalUser()?.userDoc;
+    const settings = useRow(
+        userDoc ?? doc,
+        UserSettingsTable,
+        'settings',
+        'content',
+    );
+    const showCodeExecution =
+        (userDoc ? settings?.showCodeExecution : undefined) ?? true;
+
     const fragmentGroups = useMemo(() => {
         const sorted = [...fragments].sort((a, b) => a.offset - b.offset);
         let filtered = sorted;
@@ -135,8 +150,29 @@ export function NodeFragmentList({
             }
             filtered = sorted.filter((_, i) => !toDrop.has(i));
         }
+        if (!showCodeExecution) {
+            // Tools that the code called are still shown
+            const hidden = new Set<string>();
+            for (const { data } of filtered) {
+                if (
+                    data.type === 'toolCall' &&
+                    data.parent === undefined &&
+                    CODE_EXECUTION_TOOLS.includes(data.toolName)
+                ) {
+                    hidden.add(data.callId);
+                }
+            }
+            filtered = filtered.filter(
+                ({ data }) =>
+                    !(
+                        (data.type === 'toolCall' ||
+                            data.type === 'toolResult') &&
+                        hidden.has(data.callId)
+                    ),
+            );
+        }
         return groupFragments(filtered);
-    }, [fragments, skipFinalText]);
+    }, [fragments, skipFinalText, showCodeExecution]);
 
     return (
         <div className="space-y-2 overflow-x-auto">

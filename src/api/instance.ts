@@ -1,6 +1,8 @@
 import { requireUser } from '@/auth/hook';
 import { CONFIG } from '@/config';
 import { modelFeatures } from '@/llm/feature';
+import { INSTANCE_SKILLS } from '@/llm/skill';
+import type { SkillMetadata } from '@/llm/skill/types';
 import { toolMetadata } from '@/llm/tool';
 import { router } from './router';
 
@@ -26,5 +28,18 @@ export const instanceRoutes = router({
     '/api/instance/tools': async (req) => {
         await requireUser(req);
         return Response.json(toolMetadata());
+    },
+
+    '/api/instance/skills': async (req) => {
+        await requireUser(req);
+        return Response.json(
+            INSTANCE_SKILLS.map(
+                ({ name, description, allowedTools }): SkillMetadata => ({
+                    name,
+                    description,
+                    allowedTools,
+                }),
+            ),
+        );
     },
 });

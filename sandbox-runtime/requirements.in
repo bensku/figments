@@ -1,0 +1,66 @@
+# Python packages available inside the sandbox.
+# The sandbox has no Internet access, so the agent can only use what is here.
+#
+# After editing, regenerate the pinned lockfile from repository root:
+#   uv pip compile sandbox-runtime/requirements.in \
+#       --python-version 3.13 --python-platform x86_64-unknown-linux-gnu \
+#       --generate-hashes -o sandbox-runtime/requirements.txt
+# Add --upgrade (or --upgrade-package <name>) to bump pinned versions.
+
+# Data analysis
+numpy
+pandas
+scipy
+duckdb  # SQL over CSV/JSON, also our only Parquet reader/writer
+openpyxl  # pandas .xlsx support
+xlsxwriter  # Excel files with formatting and native charts
+xlrd  # pandas legacy .xls support
+pyxlsb  # pandas binary .xlsb support
+odfpy  # pandas OpenDocument (.ods) support
+tabulate  # pandas DataFrame.to_markdown()
+
+# Charts and diagrams
+matplotlib
+seaborn
+matplotlib-venn
+wordcloud
+graphviz  # Python API for Graphviz
+
+# Math and statistics
+sympy
+statsmodels
+scikit-learn
+networkx
+pint  # Unit conversions
+holidays  # Public holidays per country, for business day calculations
+
+# Documents
+pypdf
+pdfplumber
+python-docx
+python-pptx
+reportlab
+weasyprint  # HTML + CSS to PDF
+markdown  # Markdown to HTML
+markdownify  # HTML to Markdown
+mammoth  # .docx to HTML/Markdown
+jinja2
+icalendar  # Calendar (.ics) files
+
+# HTML, XML and misc text processing
+beautifulsoup4
+lxml
+xmltodict
+chardet
+pyyaml
+tomli-w  # Standard library can only read TOML
+python-dateutil
+tzdata
+regex
+
+# Images
+pillow
+qrcode
+
+# HTTP (mostly for local use, sandbox is offline by default)
+requests

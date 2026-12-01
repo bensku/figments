@@ -1,4 +1,5 @@
 Containerfile
 docker-compose.yml
 *.toml
+!bunfig.toml
 CLAUDE.md

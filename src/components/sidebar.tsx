@@ -1,5 +1,6 @@
-import { any, type Row, remove, update, upsert } from '@bensku/y-query';
+import { any, type Row, update, upsert } from '@bensku/y-query';
 import { useQuery } from '@bensku/y-query-react';
+import type { HocuspocusProvider } from '@hocuspocus/provider';
 import { ChevronsLeftRight, LogOut, Settings } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Link } from 'wouter';
@@ -15,10 +16,11 @@ import {
 import { useUI } from '@/context/ui';
 import { useUser } from '@/context/user';
 import { useAutoFocus } from '@/hooks/useAutoFocus';
+import { sendMessage } from '@/sync/hocuspocus';
 import { SpaceTable } from '@/tables/user';
 
 export const Sidebar = ({ openSpace }: { openSpace: string }) => {
-    const { displayName, userDoc } = useUser();
+    const { displayName, userDoc, userProvider } = useUser();
     const { sidebarCollapsed } = useUI();
     const [isHovered, setIsHovered] = useState(false);
     const [settingsOpen, setSettingsOpen] = useState(false);
@@ -53,7 +55,7 @@ export const Sidebar = ({ openSpace }: { openSpace: string }) => {
                         w-64 h-full bg-gray-50 border-r border-gray-200 flex flex-col transition-all duration-200
                     `}
                 >
-                    {!userDoc ? (
+                    {!userDoc || !userProvider ? (
                         <div className="p-4">
                             <div className="text-gray-400 text-sm">
                                 Loading...
@@ -62,6 +64,7 @@ export const Sidebar = ({ openSpace }: { openSpace: string }) => {
                     ) : (
                         <SidebarContent
                             doc={userDoc}
+                            provider={userProvider}
                             displayName={displayName}
                             openSpace={openSpace}
                             isOverlay={isOverlay}
@@ -84,12 +87,14 @@ export const Sidebar = ({ openSpace }: { openSpace: string }) => {
 
 function SidebarContent({
     doc,
+    provider,
     displayName,
     openSpace,
     isOverlay,
     onOpenSettings,
 }: {
     doc: Y.Doc;
+    provider: HocuspocusProvider;
     displayName: string;
     openSpace: string;
     isOverlay: boolean;
@@ -132,6 +137,7 @@ function SidebarContent({
 
                 <SpaceList
                     doc={doc}
+                    provider={provider}
                     spaces={sortedSpaces}
                     openSpace={openSpace}
                 />
@@ -187,10 +193,12 @@ function SidebarHeader({
 
 function SpaceList({
     doc,
+    provider,
     spaces,
     openSpace,
 }: {
     doc: Y.Doc;
+    provider: HocuspocusProvider;
     spaces: Row<typeof SpaceTable>[];
     openSpace: string;
 }) {
@@ -226,7 +234,11 @@ function SpaceList({
     const handleConfirmDelete = () => {
         if (!deletingSpaceId) return;
 
-        remove(doc, SpaceTable, deletingSpaceId);
+        // Server removes the space from our doc, and deletes its content
+        sendMessage(provider, {
+            type: 'deleteSpace',
+            space: deletingSpaceId,
+        });
 
         // If we're deleting the currently open space, navigate to home
         if (deletingSpaceId === openSpace) {

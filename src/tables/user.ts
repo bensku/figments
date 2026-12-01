@@ -39,6 +39,12 @@ export const UserSettingsTable = table(
         showReplySuggestions: z.boolean().default(true).optional(),
 
         /**
+         * Whether or not to show code that models run in their sandboxes.
+         * Tools that the code calls are shown regardless.
+         */
+        showCodeExecution: z.boolean().default(false).optional(),
+
+        /**
          * When typing message, by default Enter adds a new line, while
          * Ctrl+Enter sends. User can change Enter to send, in which case
          * Shift+Enter is used to type new lines.

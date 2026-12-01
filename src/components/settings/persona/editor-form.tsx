@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Select } from '@/components/ui/select';
-import type { FeatureConfig, ToolConfig } from '@/config/schema';
-import type { Model } from '@/context/instance';
+import type { FeatureConfig, SkillsConfig, ToolConfig } from '@/config/schema';
+import { type Model, useOptionalInstance } from '@/context/instance';
 import { useAutoExpandingTextarea } from '@/hooks/useAutoExpandingTextarea';
 import { useAutoFocus } from '@/hooks/useAutoFocus';
 import type { ToolMeta } from '@/llm/tool/types';
@@ -10,6 +10,7 @@ import { cn } from '@/utils/cn';
 import { AgentList } from './agent-list';
 import { CollapsibleTextarea } from './collapsible-textarea';
 import { FeatureList } from './feature-list';
+import { DEFAULT_SKILLS, isSkillDiscoverable, SkillList } from './skill-list';
 import { SPACING } from './styles';
 import { ToolList } from './tool-list';
 
@@ -57,6 +58,9 @@ export function PersonaForm({
     const [enabledTools, setEnabledTools] = useState<ToolConfig[]>(
         persona?.tools ?? [],
     );
+    const [skills, setSkills] = useState<SkillsConfig>(
+        persona?.skills ?? DEFAULT_SKILLS,
+    );
     const [agents, setAgents] = useState<string[]>(persona?.agents ?? []);
     const [maxToolCalls, setMaxToolCalls] = useState(
         persona?.maxToolCalls ?? 10,
@@ -80,6 +84,7 @@ export function PersonaForm({
         setImportByDefault(persona?.importByDefault ?? false);
         setFeatures(persona?.features ?? []);
         setEnabledTools(persona?.tools ?? []);
+        setSkills(persona?.skills ?? DEFAULT_SKILLS);
         setAgents(persona?.agents ?? []);
         setMaxToolCalls(persona?.maxToolCalls ?? 10);
         setAgentDescription(persona?.agentConfig?.description ?? '');
@@ -94,6 +99,29 @@ export function PersonaForm({
         [models, model],
     );
     const availableFeatures = selectedModel?.features ?? [];
+
+    // Skills that exist on this instance
+    const instanceSkills = useOptionalInstance()?.data?.skills ?? [];
+    // Tools that are enabled without being selected, and the skills that
+    // enable them; must match what toolsForPersona() does on server
+    const toolsFromSkills = useMemo(() => {
+        const result: Record<string, string[]> = {};
+        if (!skills.enableTools) {
+            return result;
+        }
+        for (const skill of instanceSkills) {
+            if (!isSkillDiscoverable(skills, skill.name)) {
+                continue;
+            }
+            for (const tool of skill.allowedTools) {
+                result[tool] = [...(result[tool] ?? []), skill.name];
+            }
+        }
+        return result;
+    }, [instanceSkills, skills]);
+    const usesSandbox =
+        enabledTools.length > 0 ||
+        instanceSkills.some((skill) => isSkillDiscoverable(skills, skill.name));
 
     const updateFeature = (
         featureId: string,
@@ -208,6 +236,7 @@ export function PersonaForm({
             importByDefault: showImportByDefault ? importByDefault : null,
             features,
             tools: enabledTools,
+            skills,
             agents: personaType === 'preset' ? agents : [],
             maxToolCalls,
             agentCallMode: 'tool',
@@ -408,6 +437,20 @@ export function PersonaForm({
                     </div>
                 )}
 
+                {instanceSkills.length > 0 && (
+                    <div className="pt-2 border-t border-gray-100">
+                        <span className="block text-xs font-medium text-gray-700 mb-2">
+                            Skills
+                        </span>
+                        <SkillList
+                            skills={instanceSkills}
+                            value={skills}
+                            onChange={setSkills}
+                            isReadOnly={isReadOnly}
+                        />
+                    </div>
+                )}
+
                 {tools.length > 0 && (
                     <div className="pt-2 border-t border-gray-100">
                         <span className="block text-xs font-medium text-gray-700 mb-2">
@@ -416,6 +459,7 @@ export function PersonaForm({
                         <ToolList
                             tools={tools}
                             values={enabledTools}
+                            enabledBySkills={toolsFromSkills}
                             onEnable={enableTool}
                             onDisable={disableTool}
                             onUpdateOption={updateToolOption}
@@ -437,6 +481,14 @@ export function PersonaForm({
                             isReadOnly={isReadOnly}
                         />
                     </div>
+                )}
+
+                {usesSandbox && (
+                    <p className="pt-2 border-t border-gray-100 text-xs text-gray-500">
+                        The model gets a sandbox, where it runs code to use its
+                        skills and tools. Files attached to messages are put
+                        there.
+                    </p>
                 )}
 
                 <div className="pt-2 border-t border-gray-100">

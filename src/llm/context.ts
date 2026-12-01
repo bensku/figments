@@ -7,6 +7,15 @@ import {
     loadAttachment,
 } from './attachment';
 import type { Model } from './model';
+import type { SkillSet } from './skill';
+import { renderSkillInstructions, skillDir } from './skill/render';
+import type { PersonaTools } from './tool';
+import {
+    fileOutputToModel,
+    isFileToolOutput,
+    viewableMediaTypes,
+} from './tool/files';
+import { UPLOAD_DIR, type Upload, uploadNote } from './upload';
 
 export async function loadContext(
     userId: string,
@@ -18,6 +27,13 @@ export async function loadContext(
         includeTarget?: boolean;
         filterReasoning?: boolean;
         filterToolUse?: boolean;
+        /**
+         * If the model has a sandbox, files that user has attached, by
+         * attachment id. The model is told where they are in the sandbox,
+         * instead of being given their content; except for images, which
+         * it gets both ways.
+         */
+        uploads?: Map<string, Upload>;
     },
 ): Promise<ModelMessage[]> {
     // Get a chain of nodes from root to target
@@ -56,6 +72,7 @@ export async function loadContext(
                 model,
                 !!options.filterReasoning,
                 !!options.filterToolUse,
+                options.uploads,
             ),
         );
     }
@@ -80,15 +97,19 @@ async function toMessages(
     model: Model,
     filterReasoning: boolean,
     filterToolUse: boolean,
+    uploads: Map<string, Upload> | undefined,
 ): Promise<ModelMessage[]> {
-    const allParts = await Promise.all(
-        fragments.map((f) => toPart(userId, spaceId, f, model)),
-    );
+    // A fragment may become several parts, e.g. an image and where it is
+    const allParts = (
+        await Promise.all(
+            fragments.map((f) => toPart(userId, spaceId, f, model, uploads)),
+        )
+    ).flat();
     // Text parts may carry signatures tied to reasoning (e.g. Gemini thoughtSignature)
     // When reasoning is filtered out (e.g. for summarizer model), drop those too
     if (filterReasoning) {
         for (const part of allParts) {
-            if (part.type === 'text') {
+            if (part.type === 'text' && 'providerOptions' in part) {
                 delete part.providerOptions;
             }
         }
@@ -153,8 +174,16 @@ async function toPart(
     spaceId: string,
     fragment: Row<typeof FragmentTable>,
     model: Model,
+    uploads: Map<string, Upload> | undefined,
 ) {
     const data = fragment.data;
+    if (
+        (data.type === 'toolCall' || data.type === 'toolResult') &&
+        data.parent !== undefined
+    ) {
+        // Call made by code in sandbox; model saw only what the code output
+        return [];
+    }
     switch (data.type) {
         case 'text':
             return {
@@ -182,10 +211,58 @@ async function toPart(
                 type: 'tool-result',
                 toolCallId: data.callId,
                 toolName: data.toolName,
-                output: data.output,
+                // Files that tool showed to the model are stored as attachments
+                output: isFileToolOutput(data.output)
+                    ? await fileOutputToModel(
+                          data.output,
+                          viewableMediaTypes(model),
+                          (file) =>
+                              loadAttachment(
+                                  userId,
+                                  spaceId,
+                                  file.attachmentId,
+                                  file.mediaType,
+                              ),
+                      )
+                    : data.output,
                 providerOptions: data.providerOptions,
             };
         case 'file': {
+            const upload = uploads?.get(data.attachmentId);
+            if (upload) {
+                // Model reads the file from its sandbox, if it needs to
+                const note = {
+                    type: 'text' as const,
+                    text: uploadNote(upload),
+                };
+                // Images are also shown as-is, if possible; not all models
+                // can view files in sandbox. Other files, e.g. PDFs, would
+                // bloat the context, and sandbox has tools for reading them.
+                if (
+                    !data.mediaType.startsWith('image/') ||
+                    !model.config.supportedMediaTypes.includes(data.mediaType)
+                ) {
+                    return note;
+                }
+                const image = await loadAttachment(
+                    userId,
+                    spaceId,
+                    data.attachmentId,
+                    data.mediaType,
+                );
+                if (!image) {
+                    return note; // Missing from sandbox too; model finds out
+                }
+                return [
+                    note,
+                    {
+                        type: 'file' as const,
+                        data: image,
+                        mediaType: data.mediaType,
+                        filename: data.filename,
+                    },
+                ];
+            }
             // TODO optionally use presigned URLs to avoid downloading data in memory
             const content = await loadAttachment(
                 userId,
@@ -237,4 +314,89 @@ async function toPart(
                 `unknown fragment type: ${(data as { type: string }).type}`,
             );
     }
+}
+
+/**
+ * Composes a system prompt that instructs the model about skills and tools it has available.
+ * @param prompt Persona's system prompt.
+ * @param skills Discoverable skills.
+ * @param tools Available (guest) tools. Only names and short descriptions of
+ * the tools that persona explicitly enables are included; skills are expected
+ * to introduce the tools they use. See {@link installToolDocs} for the rest.
+ */
+export function systemPrompt(
+    prompt: string,
+    skills: SkillSet,
+    tools: PersonaTools,
+): string {
+    // If there are no skills or tools, make sure user-specified prompt is used exactly as-is
+    // Model also doesn't have a sandbox then
+    if (skills.discoverable.length === 0 && tools.tools.length === 0) {
+        return prompt;
+    }
+
+    const sections = [prompt.trim()];
+    sections.push(`# Sandbox
+You have a sandbox Linux machine with Bun JavaScript runtime, Python and many CLI tools. Run code in it with the \`bash\` and \`js\` tools.
+
+Files that the user attaches to messages are in \`${UPLOAD_DIR}\`; you are told their paths. Images may also be shown to you directly; read other files from the sandbox.
+
+Files in the sandbox persist for the whole conversation. Running processes and JS state are cleared once you finish replying to the current user message.
+
+The sandbox has no direct Internet access. Use skills and tools to access information on Internet or, if unable, let the user know what you could not do.`);
+
+    // Tools that were enabled only because skills use them are left to those skills
+    if (tools.explicit.length > 0) {
+        // Only what each tool is for; js tool's description tells how to call tools
+        // and where their full docs are
+        const index = tools.explicit
+            .map((tool) => `- ${tool.name}: ${summary(tool.description)}`)
+            .join('\n');
+        const guide =
+            skills.discoverable.length > 0
+                ? '\n\nSkills explain when and how to use your tools.'
+                : '';
+        sections.push(`# Tools
+
+Available tools:
+${index}${guide}`);
+    }
+
+    // Autoloaded skills are included below, so the model shouldn't be told to read them
+    const indexed = skills.discoverable.filter(
+        (skill) => !skills.autoload.includes(skill),
+    );
+    if (indexed.length > 0) {
+        const index = indexed
+            .map((skill) => `- ${skill.name}: ${skill.description}`)
+            .join('\n');
+        sections.push(`# Skills
+
+Each skill has instructions and files for a specific task. Before you do a task a skill covers, call the \`load_skill\` tool with the skill's name and follow the instructions it returns. Files of a skill are in \`/skills/<name>\` in the sandbox.
+
+Available skills:
+${index}`);
+    }
+
+    // Skills that the model doesn't need to load itself
+    for (const skill of skills.autoload) {
+        // Same as what load_skill would return, tool signatures included
+        const instructions = renderSkillInstructions(skill, tools.tools);
+        if (instructions) {
+            const dir = skillDir(skill.name);
+            sections.push(
+                `# Skill: ${skill.name}\n\nThis is \`${dir}/SKILL.md\`; you don't need to load it. Files it mentions are in \`${dir}\` in your sandbox.\n\n${instructions}`,
+            );
+        }
+    }
+
+    return sections.filter((section) => section.length > 0).join('\n\n');
+}
+
+/**
+ * Shortens a tool description to its first line, which is enough to tell
+ * what the tool is for. Tool docs in sandbox have the full description.
+ */
+function summary(description: string): string {
+    return description.trim().split('\n', 1)[0]?.trim() ?? '';
 }

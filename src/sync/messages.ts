@@ -24,4 +24,17 @@ export const ClientMessage = z.discriminatedUnion('type', [
          */
         force: z.boolean(),
     }),
+
+    /**
+     * Request server to delete a space of the user, and everything related
+     * to it. Must be sent over connection to user's config document.
+     */
+    z.object({
+        type: z.literal('deleteSpace'),
+
+        /**
+         * Space id.
+         */
+        space: z.string(),
+    }),
 ]);

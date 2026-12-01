@@ -10,6 +10,7 @@ import { type LanguageModel, wrapLanguageModel } from 'ai';
 import { MockLanguageModelV3 } from 'ai/test';
 import { CONFIG } from '../config';
 import type { ModelConfig } from '../config/schema';
+import { supportsToolResultFiles } from './tool/files';
 
 export interface Model {
     id: string;
@@ -57,6 +58,7 @@ function createLanguageModel(config: ModelConfig): LanguageModel {
                 name: 'custom',
                 baseURL: config.baseUrl,
                 apiKey,
+                supportsMultiPartToolContent: supportsToolResultFiles(config),
             });
             return custom(config.model);
         }
@@ -66,6 +68,7 @@ function createLanguageModel(config: ModelConfig): LanguageModel {
                 name: 'openrouter',
                 baseURL: config.baseUrl ?? 'https://openrouter.ai/api/v1',
                 apiKey: apiKey ?? process.env.OPENROUTER_API_KEY,
+                supportsMultiPartToolContent: supportsToolResultFiles(config),
             });
             return openrouter(config.model);
         }

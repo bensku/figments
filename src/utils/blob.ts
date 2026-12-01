@@ -1,3 +1,4 @@
+import { rm } from 'node:fs/promises';
 import path from 'node:path';
 
 /**
@@ -6,6 +7,17 @@ import path from 'node:path';
 export interface BlobStorage {
     read(path: string): Promise<ArrayBuffer | null>;
     write(path: string, data: ArrayBuffer | Uint8Array | File): Promise<void>;
+
+    /**
+     * Deletes a blob. Does nothing if it doesn't exist.
+     */
+    delete(path: string): Promise<void>;
+
+    /**
+     * Deletes all blobs whose paths are under the given path, i.e. start
+     * with it and a slash.
+     */
+    deleteDir(path: string): Promise<void>;
 }
 
 class S3BlobStorage implements BlobStorage {
@@ -21,6 +33,24 @@ class S3BlobStorage implements BlobStorage {
         data: ArrayBuffer | Uint8Array | File,
     ): Promise<void> {
         await Bun.s3.write(path, data);
+    }
+    async delete(path: string): Promise<void> {
+        await Bun.s3.delete(path);
+    }
+    async deleteDir(path: string): Promise<void> {
+        let continuationToken: string | undefined;
+        do {
+            const page = await Bun.s3.list({
+                prefix: `${path}/`,
+                continuationToken,
+            });
+            await Promise.all(
+                (page.contents ?? []).map(({ key }) => Bun.s3.delete(key)),
+            );
+            continuationToken = page.isTruncated
+                ? page.nextContinuationToken
+                : undefined;
+        } while (continuationToken);
     }
 }
 
@@ -53,6 +83,16 @@ class LocalBlobStorage implements BlobStorage {
         data: ArrayBuffer | Uint8Array | File,
     ): Promise<void> {
         await Bun.write(this.#makePath(path), data);
+    }
+    async delete(path: string): Promise<void> {
+        await rm(this.#makePath(path), { force: true });
+    }
+    async deleteDir(path: string): Promise<void> {
+        const dir = this.#makePath(path);
+        if (dir === this.directory) {
+            throw new Error(); // Indicates a bug in figments
+        }
+        await rm(dir, { recursive: true, force: true });
     }
 }
 
