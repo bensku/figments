@@ -4,8 +4,10 @@ import { Hocuspocus } from '@hocuspocus/server';
 import type * as Y from 'yjs';
 import { checkAccess } from '@/auth/acl';
 import { type Session, validateId } from '@/auth/user';
+import type { ModelPrivacy } from '@/config/schema';
 import { deleteAttachments } from '@/llm/attachment';
 import { generateFragments } from '@/llm/generate';
+import { resolveMinPrivacy, strictestPrivacy } from '@/llm/privacy';
 import { SANDBOX_RUNTIME, spaceSandboxOwner } from '@/sandbox';
 import {
     ChoiceTable,
@@ -13,7 +15,7 @@ import {
     FragmentTable,
     NodeTable,
 } from '@/tables/node';
-import { SpaceTable } from '@/tables/user';
+import { SpaceTable, UserSettingsTable } from '@/tables/user';
 import { BLOBS } from '@/utils/blob';
 import { ClientMessage } from './messages';
 
@@ -147,6 +149,15 @@ export const hocuspocus = new Hocuspocus({
                 if (DELETED_DOCS.get(documentName)) {
                     throw new Error('space has been deleted');
                 }
+                // Both space's owner and whoever requested this may have
+                // obligations about where its content goes
+                const minPrivacy = strictestPrivacy(
+                    await Promise.all(
+                        [...new Set([userId, session.user.id])].map(
+                            userMinPrivacy,
+                        ),
+                    ),
+                );
                 const abort = new AbortController();
                 const generations = GENERATIONS.get(documentName) ?? new Set();
                 GENERATIONS.set(documentName, generations.add(abort));
@@ -198,6 +209,7 @@ export const hocuspocus = new Hocuspocus({
                                 node,
                                 message.role,
                                 connection.context.docId,
+                                minPrivacy,
                                 abort.signal,
                             );
                         } else {
@@ -237,6 +249,26 @@ export const hocuspocus = new Hocuspocus({
         }
     },
 });
+
+/**
+ * Gets least private level of models that a user allows.
+ * @param userId User id.
+ * @returns Minimum privacy level, or undefined if there is no requirement.
+ */
+async function userMinPrivacy(
+    userId: string,
+): Promise<ModelPrivacy | undefined> {
+    let minPrivacy: ModelPrivacy | undefined;
+    await openDocServer(
+        `${validateId(userId, 'user id')}/config`,
+        async (doc) => {
+            minPrivacy = resolveMinPrivacy(
+                getKey(doc, UserSettingsTable, 'settings')?.minPrivacy,
+            );
+        },
+    );
+    return minPrivacy;
+}
 
 /**
  * Deletes a space and everything related to it: its document, attachments

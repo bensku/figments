@@ -33,6 +33,21 @@ export const ModelProvider = z.enum([
     'bedrockAnthropic',
 ]);
 
+// Ordered from most to least private
+export const ModelPrivacy = z.enum([
+    'zdr', // Zero data retention (except for short-lived in-memory caches)
+    'flagged', // Only prompts flagged by in-flight safety monitoring may be stored AND a human might inspect those
+    'machine-check', // Prompts may be routinely saved, but a human will NEVER inspect them
+    'human-check', // Prompts may be routinely saved and a human might inspect them
+    'training', // Prompts may be saved and the provider might train on or otherwise use them (e.g. sell them)
+]);
+
+/**
+ * Where prompts are processed. Models without region may process them
+ * anywhere.
+ */
+export const ModelRegion = z.enum(['eu', 'us']);
+
 export const ModelConfig = z.object({
     /**
      * Internal ID for referencing this model in Figments (e.g. in personas).
@@ -55,6 +70,14 @@ export const ModelConfig = z.object({
     displayName: z.string(),
 
     /**
+     * Who made the model, e.g. anthropic, google or moonshotai. Used to show
+     * vendor icon in UI. By default, this is detected from provider and
+     * model id; set this for e.g. openaiCompatible models with ids that
+     * don't start with vendor/.
+     */
+    vendor: z.string().optional(),
+
+    /**
      * Custom base URL for the provider API.
      * Useful for proxies like LiteLLM or self-hosted endpoints.
      */
@@ -62,7 +85,7 @@ export const ModelConfig = z.object({
 
     /**
      * Environment variable name to read the API key from.
-     * Defaults to ANTHROPIC_API_KEY or OPENAI_API_KEY based on provider.
+     * Defaults to e.g. ANTHROPIC_API_KEY or OPENAI_API_KEY based on provider.
      */
     apiKeyEnv: z.string().optional(),
 
@@ -87,6 +110,109 @@ export const ModelConfig = z.object({
      * Features supported by and enabled for this model.
      */
     features: z.array(z.string()),
+
+    /**
+     * Expected prompt and completion privacy. This is presented to the user,
+     * Figments obviously cannot enforce this. If not set, privacy is shown
+     * as unknown.
+     */
+    privacy: ModelPrivacy.optional(),
+
+    /**
+     * Only route requests to zero data retention endpoints. Only for
+     * openrouter provider, where this is needed to back privacy better than
+     * what the account's routing settings allow. Note that OpenRouter may
+     * also route to endpoints with safety retention, depending on account
+     * settings.
+     */
+    requireZdr: z.boolean().optional(),
+
+    /**
+     * Where prompts are processed. By default, this is detected for
+     * openrouter (regional API endpoints), bedrock (AWS_REGION and inference
+     * profile) and vertex (GOOGLE_VERTEX_LOCATION). If not set and not
+     * detected, prompts are assumed to be processed anywhere (global).
+     */
+    region: ModelRegion.optional(),
+});
+
+export const DiscoverConfig = z.object({
+    /**
+     * Provider to autodiscover models for. Note that there may be multiple
+     * instances of same provider, provided that baseUrl is different.
+     *
+     * Discovered models are superseded by entries in models that have the
+     * same provider, model and baseUrl (or id). The discovered id remains
+     * usable as an alias of the configured model.
+     */
+    provider: ModelProvider.extract(['anthropic', 'baseten', 'openrouter']),
+
+    /**
+     * If non-empty, only discover models whose provider model ids match at
+     * least one of these patterns. `*` matches any characters, including
+     * slashes. For example, `anthropic/*` or `openai/gpt-5*`.
+     */
+    include: z.array(z.string()).default([]),
+
+    /**
+     * Don't discover models whose provider model ids match any of these
+     * patterns, e.g. `*:free`. Takes precedence over include.
+     */
+    exclude: z.array(z.string()).default([]),
+
+    /**
+     * Prefix discovered model's ids with this text.
+     * Defaults to `${provider}:`.
+     */
+    idPrefix: z.string().optional(),
+
+    /**
+     * Prefix discovered model's UI names with this text.
+     * Defaults to no prefix.
+     */
+    namePrefix: z.string().optional(),
+
+    /**
+     * Custom base URL for the provider API.
+     * Useful for proxies like LiteLLM or self-hosted endpoints.
+     */
+    baseUrl: z.string().optional(),
+
+    /**
+     * Environment variable name to read the API key from.
+     * Defaults to ANTHROPIC_API_KEY, BASETEN_API_KEY or OPENROUTER_API_KEY
+     * based on provider.
+     */
+    apiKeyEnv: z.string().optional(),
+
+    /**
+     * Expected privacy of discovered models. This depends on the account,
+     * so set it to match what your agreements and settings guarantee.
+     *
+     * anthropic: privacy of the account, e.g. flagged if you have a zero
+     * data retention agreement. Models that require data retention (Claude
+     * Fable and Mythos) are never better than human-check. Defaults to
+     * human-check, which is what Anthropic offers without such agreements.
+     *
+     * baseten: defaults to zdr, since Baseten doesn't store inputs or
+     * outputs of synchronous Model API requests.
+     *
+     * openrouter: privacy of models that have no zero data retention
+     * endpoints, e.g. human-check if your account doesn't allow providers
+     * that may train on data. Models that do have such endpoints are always
+     * routed to them, and get privacy based on OpenRouter's metadata.
+     *
+     * For openrouter, if not set, privacy of models is unknown unless
+     * OpenRouter's metadata tells it.
+     */
+    privacy: ModelPrivacy.optional(),
+
+    /**
+     * Where prompts sent to discovered models are processed, e.g. us if your
+     * Anthropic workspace's default inference geography is US. If not set,
+     * this is detected like for configured models.
+     */
+    region: ModelRegion.optional(),
 });
 
 export const FeatureConfig = z.object({
@@ -255,7 +381,11 @@ export const Config = z.object({
     /**
      * Models this instance has access to.
      */
-    models: z.array(ModelConfig),
+    models: z.array(ModelConfig).default([]),
+    /**
+     * Model autodiscovery sources.
+     */
+    discover: z.array(DiscoverConfig).default([]),
     /**
      * Personas built-in into this Figments instance.
      */
@@ -269,7 +399,10 @@ export const Config = z.object({
 });
 
 export type Config = z.output<typeof Config>;
+export type ModelPrivacy = z.output<typeof ModelPrivacy>;
+export type ModelRegion = z.output<typeof ModelRegion>;
 export type ModelConfig = z.output<typeof ModelConfig>;
+export type DiscoverConfig = z.output<typeof DiscoverConfig>;
 export type FeatureConfig = z.output<typeof FeatureConfig>;
 export type ToolConfig = z.output<typeof ToolConfig>;
 export type SkillsConfig = z.output<typeof SkillsConfig>;

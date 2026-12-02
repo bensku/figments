@@ -6,7 +6,7 @@ import type { OpenAIResponsesProviderOptions } from '@ai-sdk/openai';
 import type { JSONObject, LanguageModelV4CallOptions } from '@ai-sdk/provider';
 import type { ModelMessage, Tool, ToolSet } from 'ai';
 import type z from 'zod';
-import type { ModelProvider } from '@/config/schema';
+import type { ModelConfig, ModelProvider } from '@/config/schema';
 import type { Persona } from '@/tables/persona';
 import { featureValue } from '.';
 
@@ -138,15 +138,15 @@ function thinkingBudget(persona: Persona): number | undefined {
  * Converts persona's feature configurations into provider-specific
  * options, when needed by the feature. Reasoning is mostly handled by
  * personaToReasoning(), except for providers that AI SDK can't map it for.
- * @param provider Provider that is used.
+ * @param config Configuration of model that is used.
  * @param persona The persona configuration.
  * @returns providerOptions for streamText().
  */
 export function personaToProviderOptions(
-    provider: z.output<typeof ModelProvider>,
+    config: ModelConfig,
     persona: Persona,
 ): Record<string, JSONObject> {
-    switch (provider) {
+    switch (config.provider) {
         case 'anthropic':
         case 'vertexAnthropic': {
             const budget = thinkingBudget(persona);
@@ -190,15 +190,18 @@ export function personaToProviderOptions(
             };
         }
         case 'openrouter': {
+            // Extra keys of these options are sent to OpenRouter as-is
             const options = {
                 reasoning: {
                     enabled: thinkingEnabled(persona),
                     effort: featureValue(persona, 'thinkingEffort'),
                     max_tokens: featureValue(persona, 'thinkingBudget'),
                 },
+                provider: config.requireZdr ? { zdr: true } : undefined,
             };
             return {
-                openai: options,
+                // Must match name of provider created in createLanguageModel()
+                openrouter: options as JSONObject,
             };
         }
         case 'vertex': {

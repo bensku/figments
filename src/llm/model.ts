@@ -10,6 +10,7 @@ import { type LanguageModel, wrapLanguageModel } from 'ai';
 import { MockLanguageModelV3 } from 'ai/test';
 import { CONFIG } from '../config';
 import type { ModelConfig } from '../config/schema';
+import { baseUrlOf, cachedModels, discoverModels } from './discover';
 import { supportsToolResultFiles } from './tool/files';
 
 export interface Model {
@@ -18,13 +19,15 @@ export interface Model {
     config: ModelConfig;
 }
 
+/**
+ * All usable models by their ids. This includes aliases and hidden models.
+ */
 export const MODEL_MAP: Map<string, Model> = new Map();
-export const MODELS: Model[] = [];
 
-function register(model: Model) {
-    MODEL_MAP.set(model.id, model);
-    MODELS.push(model);
-}
+/**
+ * Models that are shown to users, in order.
+ */
+export const MODELS: Model[] = [];
 
 function createLanguageModel(config: ModelConfig): LanguageModel {
     const apiKey = config.apiKeyEnv ? process.env[config.apiKeyEnv] : undefined;
@@ -90,6 +93,7 @@ function createLanguageModel(config: ModelConfig): LanguageModel {
         }
         case 'baseten': {
             const baseten = createBaseten({
+                baseURL: config.baseUrl,
                 apiKey,
             });
             return baseten(config.model);
@@ -122,17 +126,16 @@ function wrapModel(model: LanguageModel) {
     return model;
 }
 
-// Register models from config
-for (const modelConfig of CONFIG.models) {
-    register({
-        id: modelConfig.id,
-        model: wrapModel(createLanguageModel(modelConfig)),
-        config: modelConfig,
-    });
+function createModel(config: ModelConfig): Model {
+    return {
+        id: config.id,
+        model: wrapModel(createLanguageModel(config)),
+        config,
+    };
 }
 
 // Test model for development
-register({
+const TEST_MODEL: Model = {
     id: 'test',
     model: new MockLanguageModelV3({
         doStream: async () => ({
@@ -215,5 +218,84 @@ register({
         provider: 'openai',
         supportedMediaTypes: [],
         features: [],
+        privacy: 'zdr', // Never leaves the server
     },
-});
+};
+
+const CONFIGURED_MODELS = CONFIG.models.map(createModel);
+
+/**
+ * Checks if two model configurations refer to same model of same API.
+ */
+function isSameModel(a: ModelConfig, b: ModelConfig): boolean {
+    // Anthropic API lists dated snapshots, but configs often use aliases
+    const modelId = (config: ModelConfig) =>
+        config.provider === 'anthropic'
+            ? config.model.replace(/-\d{8}$/, '')
+            : config.model;
+    return (
+        a.provider === b.provider &&
+        modelId(a) === modelId(b) &&
+        baseUrlOf(a.provider, a.baseUrl) === baseUrlOf(b.provider, b.baseUrl)
+    );
+}
+
+/**
+ * Rebuilds the model registry from configured and discovered models.
+ * Configured models supersede discovered ones; the superseded models' ids
+ * become aliases of the configured models.
+ * @param discovered Discovered model configurations.
+ */
+function buildRegistry(discovered: ModelConfig[]) {
+    const map = new Map<string, Model>();
+    const listed: Model[] = [];
+    for (const model of CONFIGURED_MODELS) {
+        map.set(model.id, model);
+        listed.push(model);
+    }
+    for (const config of discovered) {
+        const configured = CONFIGURED_MODELS.find((model) =>
+            isSameModel(model.config, config),
+        );
+        if (configured) {
+            if (!map.has(config.id)) {
+                map.set(config.id, configured);
+            }
+        } else if (!map.has(config.id)) {
+            // Reuse existing model if nothing has changed
+            const existing = MODEL_MAP.get(config.id);
+            const model =
+                existing &&
+                JSON.stringify(existing.config) === JSON.stringify(config)
+                    ? existing
+                    : createModel(config);
+            map.set(model.id, model);
+            listed.push(model);
+        }
+    }
+    map.set(TEST_MODEL.id, TEST_MODEL);
+
+    // Swap new models in place in one go
+    MODEL_MAP.clear();
+    for (const [id, model] of map) {
+        MODEL_MAP.set(id, model);
+    }
+    MODELS.splice(0, MODELS.length, ...listed);
+}
+
+const DISCOVERY_INTERVAL_MS = 6 * 60 * 60 * 1000;
+
+async function refreshDiscoveredModels() {
+    try {
+        buildRegistry(await discoverModels());
+    } catch (e) {
+        console.error('Model discovery failed:', e);
+    }
+}
+
+// Start with previously discovered models, then refresh them in background
+buildRegistry(cachedModels());
+if (CONFIG.discover.length > 0) {
+    void refreshDiscoveredModels();
+    setInterval(refreshDiscoveredModels, DISCOVERY_INTERVAL_MS).unref();
+}

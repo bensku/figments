@@ -23,6 +23,12 @@ model = "claude-haiku-4-5"
 displayName = "Default"
 supportedMediaTypes = [ "image/png", "image/jpeg", "image/webp", "application/pdf" ]
 features = [ "thinking", "webSearch", "webFetch", "prefill" ]
+# What may happen to prompts: zdr, flagged, machine-check, human-check or training
+# This depends on your agreements and account settings, so check them!
+# Leave out if you don't know; it is then shown as unknown
+# region = "eu" or "us" tells where prompts are processed; leave out if anywhere
+# This is detected for OpenRouter's regional URLs, Bedrock and Vertex
+privacy = "human-check"
 
 [[models]]
 id = "haiku"
@@ -31,6 +37,7 @@ model = "claude-haiku-4-5"
 displayName = "Claude Haiku"
 supportedMediaTypes = [ "image/png", "image/jpeg", "image/webp", "application/pdf" ]
 features = [ "thinking", "prefill" ]
+privacy = "human-check"
 
 [[models]]
 id = "sonnet"
@@ -39,6 +46,7 @@ model = "claude-sonnet-4-5"
 displayName = "Claude Sonnet"
 supportedMediaTypes = [ "image/png", "image/jpeg", "image/webp", "application/pdf" ]
 features = [ "thinking", "interleavedThinking", "thinkingBudget", "webSearch", "webFetch", "prefill" ]
+privacy = "human-check"
 
 [[models]]
 id = "opus"
@@ -47,6 +55,7 @@ model = "claude-opus-4-5"
 displayName = "Claude Opus"
 supportedMediaTypes = [ "image/png", "image/jpeg", "image/webp", "application/pdf" ]
 features = [ "thinking", "interleavedThinking", "thinkingBudget", "thinkingEffort", "webSearch", "webFetch", "prefill" ]
+privacy = "human-check"
 
 [[models]]
 id = "gpt-5-mini"
@@ -55,6 +64,7 @@ model = "gpt-5-mini"
 displayName = "GPT-5 mini"
 supportedMediaTypes = [ "image/png", "image/jpeg", "image/webp" ]
 features = [ "alwaysThinking", "thinkingEffort" ]
+privacy = "human-check"
 
 [[models]]
 id = "gpt-5.2"
@@ -63,6 +73,7 @@ model = "gpt-5.2"
 displayName = "GPT-5.2"
 supportedMediaTypes = [ "image/png", "image/jpeg", "image/webp" ]
 features = [ "thinking", "thinkingEffort" ]
+privacy = "human-check"
 
 [[models]]
 id = "kimi-k2"
@@ -76,6 +87,7 @@ supportedMediaTypes = []
 # the model view files of supportedMediaTypes in its sandbox
 toolResultFiles = false
 features = [ "alwaysThinking" ]
+privacy = "training"
 
 [[models]]
 id = "kimi-k2-or"
@@ -84,6 +96,7 @@ model = "moonshotai/kimi-k2-thinking"
 displayName = "Kimi K2 thinking (OR)"
 supportedMediaTypes = []
 features = [ "alwaysThinking" ]
+privacy = "training"
 
 [[models]]
 id = "gemini-or"
@@ -92,6 +105,37 @@ model = "google/gemini-3-flash-preview"
 displayName = "Gemini 3 Flash Preview (OR)"
 supportedMediaTypes = [ "image/png", "image/jpeg", "image/webp" ]
 features = [ "thinking", "thinkingEffort" ]
+# Only route to OpenRouter endpoints with ZDR or safety retention
+requireZdr = true
+privacy = "human-check"
+
+# Discover models automatically from provider APIs (anthropic, baseten and
+# openrouter)
+# Discovered models get ids like "anthropic:claude-opus-5-5" or
+# "openrouter:z-ai/glm-5.4". Entries in [[models]] with same provider, model
+# and baseUrl take precedence over discovered models.
+[[discover]]
+provider = "anthropic"
+# Set to "flagged" if you have a zero data retention agreement
+# Models that require data retention (Fable, Mythos) stay at "human-check"
+# Defaults to "human-check", which is what Anthropic offers without agreements
+privacy = "human-check"
+
+[[discover]]
+provider = "openrouter"
+# Only discover these models (* matches anything); empty includes everything
+include = [ "anthropic/*", "openai/*", "google/*", "moonshotai/*", "z-ai/*" ]
+exclude = [ "*:batch", "*:free" ]
+# Models with zero data retention endpoints are always routed to them and get
+# privacy from OpenRouter's metadata. This applies to the others; use e.g.
+# "human-check" if your account doesn't allow providers that train on data.
+# If left out, the others are shown as unknown.
+privacy = "training"
+
+[[discover]]
+provider = "baseten"
+# Models that don't support tools (e.g. Baseten's decision models) are skipped
+# Defaults to "zdr"; Baseten doesn't store synchronous Model API requests
 
 # Instance's prebuilt personas/presets
 # Users can also create their own, these are just the default options!

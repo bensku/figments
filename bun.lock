@@ -19,6 +19,7 @@
         "@hocuspocus/extension-database": "^4.8.0",
         "@hocuspocus/provider": "^4.8.0",
         "@hocuspocus/server": "^4.8.0",
+        "@lobehub/icons-static-svg": "^1.107.0",
         "@tailwindcss/typography": "^0.5.19",
         "ai": "^7.0.172",
         "bun-plugin-tailwind": "^0.1.2",
@@ -252,6 +253,8 @@
     "@jridgewell/sourcemap-codec": ["@jridgewell/sourcemap-codec@1.5.5", "", {}, "sha512-cYQ9310grqxueWbl+WuIUIaiUaDcj7WOq5fVhEljNVgRfOUhY9fy2zTvfoqWsnebh8Sl70VScFbICvJnLKB0Og=="],
 
     "@lifeomic/attempt": ["@lifeomic/attempt@3.1.0", "", {}, "sha512-QZqem4QuAnAyzfz+Gj5/+SLxqwCAw2qmt7732ZXodr6VDWGeYLG6w1i/vYLa55JQM9wRuBKLmXmiZ2P0LtE5rw=="],
+
+    "@lobehub/icons-static-svg": ["@lobehub/icons-static-svg@1.107.0", "", {}, "sha512-eCcev8PGmtOMm67S/bzLHM/XH9XOMbdv5PW8h2gfpT7O81DbD+dz+91+I5P9YPS1HdLXViXFsHZH/jUBBvJNcA=="],
 
     "@microsandbox/core": ["@microsandbox/core@0.8.3", "", { "dependencies": { "@microsandbox/types": "0.8.3" } }, "sha512-Q5Cm0tGE1xR2DQIFLTC86wVCVRvghV4R3kXMS2hay1xQWuSEhPHzcJV1fbZsN0nDtHZc/yaqDZVrFpqp7X+u+A=="],
 

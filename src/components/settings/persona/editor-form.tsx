@@ -10,6 +10,7 @@ import { cn } from '@/utils/cn';
 import { AgentList } from './agent-list';
 import { CollapsibleTextarea } from './collapsible-textarea';
 import { FeatureList } from './feature-list';
+import { ModelPicker } from './model-picker';
 import { DEFAULT_SKILLS, isSkillDiscoverable, SkillList } from './skill-list';
 import { SPACING } from './styles';
 import { ToolList } from './tool-list';
@@ -252,11 +253,6 @@ export function PersonaForm({
         onSave?.(newPersona);
     };
 
-    const modelOptions = models.map((m) => ({
-        value: m.id,
-        label: m.displayName,
-    }));
-
     return (
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
             <div className="flex-1 overflow-y-auto overflow-x-hidden p-4 space-y-3">
@@ -293,12 +289,11 @@ export function PersonaForm({
                         >
                             Model
                         </label>
-                        <Select
+                        <ModelPicker
                             id="model"
-                            options={modelOptions}
+                            models={models}
                             value={model}
                             onChange={setModel}
-                            placeholder="Select a model"
                             disabled={isReadOnly}
                         />
                     </div>

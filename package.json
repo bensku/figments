@@ -29,6 +29,7 @@
         "@hocuspocus/extension-database": "^4.8.0",
         "@hocuspocus/provider": "^4.8.0",
         "@hocuspocus/server": "^4.8.0",
+        "@lobehub/icons-static-svg": "^1.107.0",
         "@tailwindcss/typography": "^0.5.19",
         "ai": "^7.0.172",
         "bun-plugin-tailwind": "^0.1.2",

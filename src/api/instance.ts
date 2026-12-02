@@ -1,9 +1,12 @@
 import { requireUser } from '@/auth/hook';
 import { CONFIG } from '@/config';
 import { modelFeatures } from '@/llm/feature';
+import { MODELS } from '@/llm/model';
+import { modelRegion } from '@/llm/region';
 import { INSTANCE_SKILLS } from '@/llm/skill';
 import type { SkillMetadata } from '@/llm/skill/types';
 import { toolMetadata } from '@/llm/tool';
+import { modelVendor } from '@/llm/vendor';
 import { router } from './router';
 
 export const instanceRoutes = router({
@@ -17,10 +20,13 @@ export const instanceRoutes = router({
     '/api/instance/models': async (req) => {
         await requireUser(req);
         return Response.json(
-            CONFIG.models.map((model) => ({
-                id: model.id,
-                displayName: model.displayName,
-                features: modelFeatures(model),
+            MODELS.map(({ config }) => ({
+                id: config.id,
+                displayName: config.displayName,
+                vendor: modelVendor(config),
+                privacy: config.privacy,
+                region: modelRegion(config),
+                features: modelFeatures(config),
             })),
         );
     },

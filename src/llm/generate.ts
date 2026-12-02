@@ -13,6 +13,7 @@ import {
 import * as Y from 'yjs';
 import z from 'zod';
 import { CONFIG } from '@/config';
+import type { ModelPrivacy } from '@/config/schema';
 import { saveAttachment } from '@/llm/attachment';
 import { type CacheStyle, createCacheMiddleware } from '@/llm/cache';
 import { SANDBOX_RUNTIME, spaceSandboxOwner } from '@/sandbox';
@@ -42,6 +43,7 @@ import {
 import { PROVIDER_QUIRKS } from './feature/quirk';
 import { MODEL_MAP, type Model } from './model';
 import { getPersona } from './persona';
+import { meetsPrivacy } from './privacy';
 import { skillsForPersona } from './skill';
 import { installSkills } from './skill/install';
 import { skillTools } from './skill/tool';
@@ -66,6 +68,8 @@ function pendingCheckpointKey(userId: string, spaceId: string, node: string) {
 
 /**
  * Generates content of a node.
+ * @param minPrivacy Least private level of models that content of the space
+ * may be sent to, or undefined if there is no requirement.
  * @param signal Stops the generation, e.g. if the space is deleted. Sandbox
  * is then not checkpointed.
  */
@@ -75,6 +79,7 @@ export async function generateFragments(
     node: Row<typeof NodeTable>,
     role: FragmentRole,
     spaceId: string,
+    minPrivacy: ModelPrivacy | undefined,
     signal?: AbortSignal,
 ) {
     let offset = 0;
@@ -111,17 +116,26 @@ export async function generateFragments(
             time: Date.now(),
         });
     };
+    /**
+     * Ends generation before anything is sent to the model, showing why.
+     * The node must still be completed, or it would seem to generate forever.
+     */
+    const failBeforeStart = (message: string) => {
+        newFragment({ type: 'error', kind: 'internal', message });
+        update(doc, NodeTable, {
+            key: node.key,
+            completed: true,
+            // Cleared in case this is regenerated; there is no new sandbox
+            sandboxId: undefined,
+        });
+    };
     newEvent('generate_start'); // Started processing the generation request
 
     let persona = getPersona(doc, node.author);
     if (!persona) {
         persona = getPersona(doc, 'default');
         if (!persona) {
-            newFragment({
-                type: 'error',
-                kind: 'internal',
-                message: 'Preset not available!',
-            });
+            failBeforeStart('Preset not available!');
             console.error(
                 'Missing persona',
                 node.author,
@@ -141,12 +155,9 @@ export async function generateFragments(
         // Model unavailable; log a warning and continue
         model = MODEL_MAP.get('default');
         if (!model) {
-            newFragment({
-                type: 'error',
-                kind: 'internal',
-                message:
-                    'The AI model used by preset and default model are both unavailable!',
-            });
+            failBeforeStart(
+                'The AI model used by preset and default model are both unavailable!',
+            );
             console.error(
                 'Missing model',
                 persona.model,
@@ -161,6 +172,15 @@ export async function generateFragments(
             });
         }
     }
+    // Never send anything to models that user doesn't trust with it
+    // Checked after picking the model, so that this applies to fallbacks too
+    if (!meetsPrivacy(model.config.privacy, minPrivacy)) {
+        failBeforeStart(
+            `Privacy of model ${model.config.displayName} does not meet your minimum requirements. Pick a different model, or change the level in settings.`,
+        );
+        return;
+    }
+
     // Get list of quirks we need to work around with the model's provider
     const quirks = PROVIDER_QUIRKS[model.config.provider] ?? [];
 
@@ -384,10 +404,7 @@ export async function generateFragments(
             reasoning: personaToReasoning(model.config.provider, persona),
 
             // Do same for features implemented with provider-specific API options
-            providerOptions: personaToProviderOptions(
-                model.config.provider,
-                persona,
-            ),
+            providerOptions: personaToProviderOptions(model.config, persona),
 
             // And for headers to e.g. enable beta features
             headers: personaToHeaders(model.config.provider, persona),
@@ -831,6 +848,7 @@ export async function generateFragments(
             uploads,
             errored,
             context.length === 1,
+            minPrivacy,
         );
     } finally {
         // Document must stay open until checkpoint id is stored
@@ -850,6 +868,7 @@ async function finishNode(
     uploads: Map<string, Upload> | undefined,
     errored: boolean,
     firstMessage: boolean,
+    minPrivacy: ModelPrivacy | undefined,
 ) {
     // Load context again, this time including the newly created message
     // TODO do not load context again; can be expensive if there are attachments!
@@ -863,12 +882,12 @@ async function finishNode(
 
     // Generate pre-determined choices
     if (!errored) {
-        await generateChoices(doc, node, [...fullContext]);
+        await generateChoices(doc, node, [...fullContext], minPrivacy);
     }
 
     // Summarize node in background for card views
-    const summary = await generateSummary(doc, node, fullContext);
-    if (firstMessage) {
+    const summary = await generateSummary(doc, node, fullContext, minPrivacy);
+    if (firstMessage && summary !== undefined) {
         // If this is possibly first LLM-generated message, use its summary as title
         await openDocServer(`${userId}/config`, async (doc) => {
             const row = getKey(doc, SpaceTable, spaceId);
@@ -912,6 +931,7 @@ async function generateSummary(
     doc: Y.Doc,
     node: Row<typeof NodeTable>,
     context: ModelMessage[],
+    minPrivacy: ModelPrivacy | undefined,
 ) {
     const model = MODEL_MAP.get(CONFIG.summarizer.model);
     if (!model) {
@@ -921,6 +941,9 @@ async function generateSummary(
             'not found',
         );
         return;
+    }
+    if (!meetsPrivacy(model.config.privacy, minPrivacy)) {
+        return; // Summaries are optional, so skip them quietly
     }
 
     context.push({
@@ -950,6 +973,7 @@ async function generateChoices(
     doc: Y.Doc,
     node: Row<typeof NodeTable>,
     context: ModelMessage[],
+    minPrivacy: ModelPrivacy | undefined,
 ) {
     if (!CONFIG.choices.enabled) {
         return; // Explicitly configured not to generate choices, that is ok
@@ -963,6 +987,9 @@ async function generateChoices(
             'not found',
         );
         return;
+    }
+    if (!meetsPrivacy(model.config.privacy, minPrivacy)) {
+        return; // Choices are optional, so skip them quietly
     }
 
     context.push({

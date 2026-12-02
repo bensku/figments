@@ -1,5 +1,8 @@
-import { table } from '@bensku/y-query';
+import { getKey, type Row, table, update, upsert } from '@bensku/y-query';
+import type * as Y from 'yjs';
 import z from 'zod';
+import { ModelPrivacy } from '@/config/schema';
+import { DEFAULT_MIN_PRIVACY } from '@/llm/privacy';
 
 /**
  * Spaces of a particular user.
@@ -53,5 +56,42 @@ export const UserSettingsTable = table(
             .enum(['enter', 'ctrl+enter'])
             .default('ctrl+enter')
             .optional(),
+
+        /**
+         * Favorite models (NOT personas).
+         */
+        favoriteModels: z.array(z.string()).default([]).optional(),
+
+        /**
+         * Least private level that models may have, or any for no
+         * requirement. Server refuses to send prompts to models that don't
+         * meet this, including models with unknown privacy. If not set,
+         * DEFAULT_MIN_PRIVACY is used; see resolveMinPrivacy().
+         */
+        minPrivacy: z
+            .union([ModelPrivacy, z.literal('any')])
+            .default(DEFAULT_MIN_PRIVACY)
+            .optional(),
     }),
 );
+
+type UserSettings = Omit<Row<typeof UserSettingsTable>, 'key'>;
+
+/**
+ * Changes some of user's settings, leaving the others as they are.
+ *
+ * Use this instead of upserting the settings row: upsert fills in defaults
+ * of all settings that are not given, overwriting what user has chosen.
+ * @param doc User's config document.
+ * @param changes Settings to change. Undefined values are not written, so
+ * pass default values explicitly to reset settings.
+ */
+export function updateUserSettings(doc: Y.Doc, changes: Partial<UserSettings>) {
+    doc.transact(() => {
+        if (!getKey(doc, UserSettingsTable, 'settings')) {
+            // Nothing has been chosen yet, so all defaults can be written
+            upsert(doc, UserSettingsTable, { key: 'settings' });
+        }
+        update(doc, UserSettingsTable, { key: 'settings', ...changes });
+    });
+}

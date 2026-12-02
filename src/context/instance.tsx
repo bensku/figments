@@ -6,7 +6,7 @@ import {
     useState,
 } from 'react';
 import type z from 'zod';
-import type { PersonaConfig } from '@/config/schema';
+import type { ModelPrivacy, ModelRegion, PersonaConfig } from '@/config/schema';
 import type { Feature } from '@/llm/feature';
 import type { SkillMetadata } from '@/llm/skill/types';
 import type { ToolMeta } from '@/llm/tool/types';
@@ -16,6 +16,18 @@ type Persona = z.output<typeof PersonaConfig>;
 export interface Model {
     id: string;
     displayName: string;
+    /**
+     * Who made the model, e.g. anthropic or moonshotai (not the provider).
+     */
+    vendor?: string;
+    /**
+     * Expected privacy, or undefined if unknown.
+     */
+    privacy?: ModelPrivacy;
+    /**
+     * Where prompts are processed, or undefined if anywhere.
+     */
+    region?: ModelRegion;
     features: Feature[];
 }
 

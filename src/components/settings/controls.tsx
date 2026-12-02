@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { cn } from '@/utils/cn';
 
 interface SettingToggleProps {
@@ -68,6 +69,10 @@ interface SettingSelectOption<T extends string> {
     value: T;
     label: string;
     description?: string;
+    /**
+     * Shown after the label, e.g. a badge that the option corresponds to.
+     */
+    badge?: ReactNode;
 }
 
 interface SettingSelectProps<T extends string> {
@@ -127,9 +132,12 @@ export function SettingSelect<T extends string>({
                             className="mt-0.5 h-4 w-4 text-blue-600 border-gray-300 focus:ring-blue-500"
                         />
                         <div className="flex-1">
-                            <span className="text-sm text-gray-700">
-                                {option.label}
-                            </span>
+                            <div className="flex items-center gap-2">
+                                <span className="text-sm text-gray-700">
+                                    {option.label}
+                                </span>
+                                {option.badge}
+                            </div>
                             {option.description && (
                                 <p className="text-xs text-gray-500 mt-0.5">
                                     {option.description}
