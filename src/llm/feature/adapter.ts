@@ -75,6 +75,7 @@ const GENERIC_REASONING_PROVIDERS: ReadonlySet<z.output<typeof ModelProvider>> =
         'openai',
         'vertex',
         'bedrockAnthropic',
+        'mistral',
     ]);
 
 /**
@@ -311,12 +312,13 @@ export function applyPrefill(
     }
 
     switch (provider) {
-        case 'anthropic': {
-            // Anthropic does not support prefill when extended thinking is enabled
+        case 'anthropic':
+        case 'mistral': {
+            // Prefill is not supported when extended thinking is enabled
             if (thinkingEnabled(persona)) {
                 return context;
             }
-            // Anthropic supports prefill by adding a partial assistant message
+            // Model continues from a partial assistant message
             return [...context, { role: 'assistant', content: prefillText }];
         }
         default:

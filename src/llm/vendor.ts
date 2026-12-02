@@ -21,6 +21,15 @@ export function modelVendor(config: ModelConfig): string | undefined {
             return 'openai';
         case 'vertex':
             return 'google';
+        case 'mistral':
+            // Mistral also serves some third-party models
+            if (/^(zai-)?glm-/.test(config.model)) {
+                return 'z-ai';
+            }
+            if (config.model.startsWith('deepseek-')) {
+                return 'deepseek';
+            }
+            return 'mistral';
         case 'bedrock': {
             // e.g. amazon.nova-pro-v1:0 or us.meta.llama4-maverick-17b-instruct-v1:0
             const parts = config.model.split('.');

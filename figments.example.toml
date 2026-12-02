@@ -27,7 +27,8 @@ features = [ "thinking", "webSearch", "webFetch", "prefill" ]
 # This depends on your agreements and account settings, so check them!
 # Leave out if you don't know; it is then shown as unknown
 # region = "eu" or "us" tells where prompts are processed; leave out if anywhere
-# This is detected for OpenRouter's regional URLs, Bedrock and Vertex
+# This is detected for OpenRouter's and Mistral's regional URLs, Bedrock and
+# Vertex
 privacy = "human-check"
 
 [[models]]
@@ -109,8 +110,8 @@ features = [ "thinking", "thinkingEffort" ]
 requireZdr = true
 privacy = "human-check"
 
-# Discover models automatically from provider APIs (anthropic, baseten and
-# openrouter)
+# Discover models automatically from provider APIs (anthropic, baseten,
+# mistral and openrouter)
 # Discovered models get ids like "anthropic:claude-opus-5-5" or
 # "openrouter:z-ai/glm-5.4". Entries in [[models]] with same provider, model
 # and baseUrl take precedence over discovered models.
@@ -136,6 +137,16 @@ privacy = "training"
 provider = "baseten"
 # Models that don't support tools (e.g. Baseten's decision models) are skipped
 # Defaults to "zdr"; Baseten doesn't store synchronous Model API requests
+
+[[discover]]
+provider = "mistral"
+# Only chat models with tool support are discovered, and aliases such as
+# mistral-large-latest are listed once, under the model they point to
+# Defaults to "human-check"; Mistral keeps API requests for abuse monitoring
+# Use "training" if your plan (e.g. free Experiment) lets Mistral train on them
+# Default endpoint may process prompts anywhere; for EU-only processing (at
+# extra cost), use the EU endpoint. Its model list is used for discovery.
+baseUrl = "https://api.eu.mistral.ai/v1"
 
 # Instance's prebuilt personas/presets
 # Users can also create their own, these are just the default options!

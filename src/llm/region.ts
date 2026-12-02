@@ -81,6 +81,17 @@ export function modelRegion(config: ModelConfig): ModelRegion | undefined {
                   ? 'us'
                   : undefined;
         }
+        case 'mistral': {
+            // Default endpoint has no location commitment; regional ones do
+            const host = config.baseUrl
+                ? URL.parse(config.baseUrl)?.hostname
+                : undefined;
+            return host === 'api.eu.mistral.ai'
+                ? 'eu'
+                : host === 'api.us.mistral.ai'
+                  ? 'us'
+                  : undefined;
+        }
         case 'bedrock':
         case 'bedrockAnthropic': {
             // Without inference profile, requests stay in the AWS_REGION

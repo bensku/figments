@@ -31,6 +31,7 @@ export const ModelProvider = z.enum([
     'baseten',
     'bedrock',
     'bedrockAnthropic',
+    'mistral',
 ]);
 
 // Ordered from most to least private
@@ -129,8 +130,8 @@ export const ModelConfig = z.object({
 
     /**
      * Where prompts are processed. By default, this is detected for
-     * openrouter (regional API endpoints), bedrock (AWS_REGION and inference
-     * profile) and vertex (GOOGLE_VERTEX_LOCATION). If not set and not
+     * openrouter and mistral (regional API endpoints), bedrock (AWS_REGION
+     * and inference profile) and vertex (GOOGLE_VERTEX_LOCATION). If not set and not
      * detected, prompts are assumed to be processed anywhere (global).
      */
     region: ModelRegion.optional(),
@@ -145,7 +146,12 @@ export const DiscoverConfig = z.object({
      * same provider, model and baseUrl (or id). The discovered id remains
      * usable as an alias of the configured model.
      */
-    provider: ModelProvider.extract(['anthropic', 'baseten', 'openrouter']),
+    provider: ModelProvider.extract([
+        'anthropic',
+        'baseten',
+        'mistral',
+        'openrouter',
+    ]),
 
     /**
      * If non-empty, only discover models whose provider model ids match at
@@ -180,8 +186,8 @@ export const DiscoverConfig = z.object({
 
     /**
      * Environment variable name to read the API key from.
-     * Defaults to ANTHROPIC_API_KEY, BASETEN_API_KEY or OPENROUTER_API_KEY
-     * based on provider.
+     * Defaults to ANTHROPIC_API_KEY, BASETEN_API_KEY, MISTRAL_API_KEY or
+     * OPENROUTER_API_KEY based on provider.
      */
     apiKeyEnv: z.string().optional(),
 
@@ -196,6 +202,11 @@ export const DiscoverConfig = z.object({
      *
      * baseten: defaults to zdr, since Baseten doesn't store inputs or
      * outputs of synchronous Model API requests.
+     *
+     * mistral: privacy of the account. Defaults to human-check, since
+     * Mistral keeps API requests for 30 days for abuse monitoring. Set to
+     * flagged if you have zero data retention, or training if your plan
+     * (e.g. the free Experiment plan) allows Mistral to train on prompts.
      *
      * openrouter: privacy of models that have no zero data retention
      * endpoints, e.g. human-check if your account doesn't allow providers

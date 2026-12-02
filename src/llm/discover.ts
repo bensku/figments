@@ -41,6 +41,7 @@ type DiscoverProvider = DiscoverConfig['provider'];
 const DEFAULT_BASE_URLS: Record<string, string> = {
     anthropic: 'https://api.anthropic.com/v1',
     baseten: 'https://inference.baseten.co/v1',
+    mistral: 'https://api.mistral.ai/v1',
     openrouter: 'https://openrouter.ai/api/v1',
 };
 
@@ -77,11 +78,14 @@ const DEFAULT_PRIVACY: Partial<Record<DiscoverProvider, ModelPrivacy>> = {
     anthropic: 'human-check',
     // Baseten doesn't store inputs or outputs of synchronous Model API requests
     baseten: 'zdr',
+    // 30-day retention for abuse monitoring (ZDR may be possible on request)
+    mistral: 'human-check',
 };
 
 const DEFAULT_API_KEY_ENVS: Record<DiscoverProvider, string> = {
     anthropic: 'ANTHROPIC_API_KEY',
     baseten: 'BASETEN_API_KEY',
+    mistral: 'MISTRAL_API_KEY',
     openrouter: 'OPENROUTER_API_KEY',
 };
 
@@ -432,6 +436,121 @@ async function discoverBaseten(
     return models;
 }
 
+const MistralModel = z.object({
+    id: z.string(),
+    name: z.string().nullish(),
+    aliases: z.array(z.string()).nullish(),
+    deprecation: z.string().nullish(),
+    capabilities: z.object({
+        completion_chat: z.boolean().nullish(),
+        function_calling: z.boolean().nullish(),
+        reasoning: z.boolean().nullish(),
+        vision: z.boolean().nullish(),
+    }),
+});
+type MistralModel = z.output<typeof MistralModel>;
+
+/**
+ * Mistral models that always reason, but let effort be chosen. Mistral's API
+ * only tells if models reason; others can toggle it, without effort levels.
+ * Effort levels are mapped by AI SDK, which knows what each model takes.
+ */
+const MISTRAL_EFFORT_MODELS = /^(mistral-large-4|zai-glm-|glm-)/;
+
+/**
+ * Converts Mistral model to discovered model, mapping its capabilities
+ * to Figments features. Returns undefined for models that Figments can't use.
+ */
+function fromMistral(model: MistralModel): DiscoveredModel | undefined {
+    const caps = model.capabilities;
+    // Figments needs chat with tools; this skips e.g. OCR and embedding models
+    if (!caps.completion_chat || !caps.function_calling) {
+        return undefined;
+    }
+
+    const features: string[] = [];
+    if (caps.reasoning) {
+        if (MISTRAL_EFFORT_MODELS.test(model.id)) {
+            features.push('alwaysThinking', 'thinkingEffort');
+        } else {
+            features.push('thinking');
+        }
+    }
+    if (!features.includes('alwaysThinking')) {
+        // Chat completions API continues last assistant message as prefix
+        features.push('prefill');
+    }
+
+    return {
+        model: model.id,
+        displayName: model.name || model.id,
+        supportedMediaTypes: caps.vision ? IMAGE_TYPES : [],
+        features,
+    };
+}
+
+async function discoverMistral(
+    source: DiscoverConfig,
+    apiKey: string | undefined,
+): Promise<DiscoveredModel[]> {
+    if (!apiKey) {
+        throw new Error('API key is not set');
+    }
+    const baseUrl = baseUrlOf(source.provider, source.baseUrl);
+    const res = await fetch(`${baseUrl}/models`, {
+        headers: { Authorization: `Bearer ${apiKey}` },
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    });
+    if (!res.ok) {
+        throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+    }
+    const list = z
+        .object({ data: z.array(z.unknown()) })
+        .parse(await res.json()).data;
+
+    const byId = new Map<string, MistralModel>();
+    for (const entry of list) {
+        const parsed = MistralModel.safeParse(entry);
+        if (parsed.success) {
+            byId.set(parsed.data.id, parsed.data);
+        }
+    }
+
+    // Aliases (e.g. mistral-large-latest) are listed as models of their own
+    // Keep one model of each group, preferring the one the group is named after
+    const seen = new Set<string>();
+    const models: DiscoveredModel[] = [];
+    for (const entry of byId.values()) {
+        if (seen.has(entry.id)) {
+            continue;
+        }
+        const aliases = entry.aliases ?? [];
+        const group = [
+            entry,
+            ...aliases.flatMap((alias) => byId.get(alias) ?? []),
+        ];
+        for (const member of group) {
+            seen.add(member.id);
+            for (const alias of member.aliases ?? []) {
+                seen.add(alias);
+            }
+        }
+        const canonical =
+            group.find((member) => member.id === member.name) ?? entry;
+        if (
+            canonical.deprecation &&
+            Date.parse(canonical.deprecation) <= Date.now()
+        ) {
+            continue; // Retired
+        }
+        const model = fromMistral(canonical);
+        if (model) {
+            models.push(model);
+        }
+    }
+    return models;
+}
+
 const DISCOVERERS: Record<
     DiscoverProvider,
     (
@@ -441,6 +560,7 @@ const DISCOVERERS: Record<
 > = {
     anthropic: discoverAnthropic,
     baseten: discoverBaseten,
+    mistral: discoverMistral,
     openrouter: discoverOpenRouter,
 };
 

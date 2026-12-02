@@ -4,6 +4,7 @@ import { createBaseten } from '@ai-sdk/baseten';
 import { devToolsMiddleware } from '@ai-sdk/devtools';
 import { createVertex } from '@ai-sdk/google-vertex';
 import { createVertexAnthropic } from '@ai-sdk/google-vertex/anthropic';
+import { createMistral } from '@ai-sdk/mistral';
 import { createOpenAI } from '@ai-sdk/openai';
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
 import { type LanguageModel, wrapLanguageModel } from 'ai';
@@ -97,6 +98,13 @@ function createLanguageModel(config: ModelConfig): LanguageModel {
                 apiKey,
             });
             return baseten(config.model);
+        }
+        case 'mistral': {
+            const mistral = createMistral({
+                baseURL: config.baseUrl,
+                apiKey,
+            });
+            return mistral.chat(config.model);
         }
         case 'bedrock':
         case 'bedrockAnthropic': {
