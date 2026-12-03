@@ -458,6 +458,15 @@ type MistralModel = z.output<typeof MistralModel>;
 const MISTRAL_EFFORT_MODELS = /^(mistral-large-4|zai-glm-|glm-)/;
 
 /**
+ * Mistral models that are not generally available. Mistral may train on
+ * prompts sent to Labs and Public Preview models, regardless of account's
+ * data settings or zero data retention. Labs models have labs- prefix, but
+ * Mistral's API doesn't tell which models are in Public Preview; those are
+ * listed here based on Mistral's documentation.
+ */
+const MISTRAL_NON_GA_MODELS = /^(labs-|deepseek-v4-1-flash-1017$)/;
+
+/**
  * Converts Mistral model to discovered model, mapping its capabilities
  * to Figments features. Returns undefined for models that Figments can't use.
  */
@@ -486,6 +495,11 @@ function fromMistral(model: MistralModel): DiscoveredModel | undefined {
         displayName: model.name || model.id,
         supportedMediaTypes: caps.vision ? IMAGE_TYPES : [],
         features,
+        privacy: [model.id, ...(model.aliases ?? [])].some((id) =>
+            MISTRAL_NON_GA_MODELS.test(id),
+        )
+            ? 'training'
+            : undefined,
     };
 }
 

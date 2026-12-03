@@ -194,27 +194,10 @@ export const DiscoverConfig = z.object({
     /**
      * Expected privacy of discovered models. This depends on the account,
      * so set it to match what your agreements and settings guarantee.
-     *
-     * anthropic: privacy of the account, e.g. flagged if you have a zero
-     * data retention agreement. Models that require data retention (Claude
-     * Fable and Mythos) are never better than human-check. Defaults to
-     * human-check, which is what Anthropic offers without such agreements.
-     *
-     * baseten: defaults to zdr, since Baseten doesn't store inputs or
-     * outputs of synchronous Model API requests.
-     *
-     * mistral: privacy of the account. Defaults to human-check, since
-     * Mistral keeps API requests for 30 days for abuse monitoring. Set to
-     * flagged if you have zero data retention, or training if your plan
-     * (e.g. the free Experiment plan) allows Mistral to train on prompts.
-     *
-     * openrouter: privacy of models that have no zero data retention
-     * endpoints, e.g. human-check if your account doesn't allow providers
-     * that may train on data. Models that do have such endpoints are always
-     * routed to them, and get privacy based on OpenRouter's metadata.
-     *
-     * For openrouter, if not set, privacy of models is unknown unless
-     * OpenRouter's metadata tells it.
+     * 
+     * Default is conservative estimate of what information was available
+     * at the time Figments was built. It is therefore HIGHLY recommended
+     * that you set this explicitly.
      */
     privacy: ModelPrivacy.optional(),
 
