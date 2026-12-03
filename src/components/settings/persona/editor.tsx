@@ -1,6 +1,6 @@
 import { any } from '@bensku/y-query';
 import { useQuery } from '@bensku/y-query-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type * as Y from 'yjs';
 import { Tabs } from '@/components/ui/tabs';
 import type { Model } from '@/context/instance';
@@ -18,7 +18,7 @@ type ViewType = 'space' | 'user';
 type EditorState =
     | { mode: 'list' }
     | { mode: 'view'; persona: Persona; source: PersonaSource }
-    | { mode: 'create'; target: 'user' | 'space' }
+    | { mode: 'create'; target: 'user' | 'space'; persona?: Persona }
     | { mode: 'edit'; persona: Persona; target: 'user' | 'space' };
 
 export interface PersonaEditorProps {
@@ -31,6 +31,23 @@ export interface PersonaEditorProps {
     instancePersonas: Persona[];
     models: Model[];
     tools: ToolMeta[];
+    /**
+     * Persona to open for editing when the editor is opened.
+     */
+    openPersona?: OpenPersona;
+    /**
+     * Called when the persona given in openPersona has been saved.
+     */
+    onPersonaSaved?: (persona: Persona) => void;
+}
+
+export interface OpenPersona {
+    persona: Persona;
+    /**
+     * If true, a copy of the persona is created to space instead of
+     * editing it.
+     */
+    copy: boolean;
 }
 
 export function PersonaEditor({
@@ -43,6 +60,8 @@ export function PersonaEditor({
     instancePersonas,
     models,
     tools,
+    openPersona,
+    onPersonaSaved,
 }: PersonaEditorProps) {
     const hasSpace = !!spaceDoc;
 
@@ -62,12 +81,34 @@ export function PersonaEditor({
         [hasSpace],
     );
 
+    // Key of persona given in openPersona (or its copy)
+    const openedKey = useRef<string | null>(null);
+
     // Reset editor state when modal opens
     useEffect(() => {
-        if (isOpen) {
-            setEditorState({ mode: 'list' });
+        if (!isOpen) {
+            return;
         }
-    }, [isOpen]);
+        if (!openPersona) {
+            openedKey.current = null;
+            setEditorState({ mode: 'list' });
+        } else if (openPersona.copy) {
+            const persona: Persona = {
+                ...openPersona.persona,
+                key: crypto.randomUUID(),
+                importByDefault: null,
+            };
+            openedKey.current = persona.key;
+            setEditorState({ mode: 'create', target: 'space', persona });
+        } else {
+            openedKey.current = openPersona.persona.key;
+            setEditorState({
+                mode: 'edit',
+                persona: openPersona.persona,
+                target: 'space',
+            });
+        }
+    }, [isOpen, openPersona]);
 
     // Query personas from each source
     // Note: React hooks must be called unconditionally, so we query userDoc as
@@ -173,6 +214,10 @@ export function PersonaEditor({
             actions.updatePersona(persona, editorState.target);
         }
         setEditorState({ mode: 'list' });
+        if (persona.key === openedKey.current) {
+            openedKey.current = null;
+            onPersonaSaved?.(persona);
+        }
     };
 
     const handleCancel = () => {
@@ -204,12 +249,17 @@ export function PersonaEditor({
                 return (
                     <div className="flex flex-col h-full w-full">
                         <EditorHeader
-                            title={`Create ${editorState.target === 'user' ? 'User' : 'Space'} ${typeLabel}`}
+                            title={
+                                editorState.persona
+                                    ? `Copy ${typeLabel} to Space`
+                                    : `Create ${editorState.target === 'user' ? 'User' : 'Space'} ${typeLabel}`
+                            }
                             onBack={handleCancel}
                         />
                         <PersonaForm
                             mode="create"
                             personaType={personaType}
+                            persona={editorState.persona}
                             models={models}
                             tools={tools}
                             availableAgents={availableAgents}

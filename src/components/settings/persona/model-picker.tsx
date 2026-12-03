@@ -68,6 +68,11 @@ interface ModelPickerViewProps extends ModelPickerProps {
     minPrivacy?: ModelPrivacy;
 }
 
+/**
+ * Approximate height of open picker: search field and list of models.
+ */
+const DROPDOWN_HEIGHT = 340;
+
 const BELOW_MIN_PRIVACY =
     "Can't be used: below your minimum privacy level (see general settings)";
 
@@ -84,28 +89,40 @@ function ModelPickerView({
     const [open, setOpen] = useState(false);
     const [query, setQuery] = useState('');
     const [highlighted, setHighlighted] = useState(0);
+    const [openUpward, setOpenUpward] = useState(false);
     const containerRef = useRef<HTMLDivElement>(null);
     const itemRefs = useRef<Map<string, HTMLLIElement>>(new Map());
 
     const favoriteSet = useMemo(() => new Set(favorites), [favorites]);
 
-    // Models matching search terms, favorites first
+    const isAllowed = (model: Model) => meetsPrivacy(model.privacy, minPrivacy);
+
+    // Models matching search terms; usable models first, then favorites
+    // first within both groups
     const visible = useMemo(() => {
         const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
         const matches = models.filter((model) => {
             const haystack = `${model.displayName} ${model.id}`.toLowerCase();
             return terms.every((term) => haystack.includes(term));
         });
-        return [
-            ...matches.filter((model) => favoriteSet.has(model.id)),
-            ...matches.filter((model) => !favoriteSet.has(model.id)),
-        ];
-    }, [models, query, favoriteSet]);
+        const rank = (model: Model) =>
+            (meetsPrivacy(model.privacy, minPrivacy) ? 0 : 2) +
+            (favoriteSet.has(model.id) ? 0 : 1);
+        // Stable sort keeps instance's order within each group
+        return matches.sort((a, b) => rank(a) - rank(b));
+    }, [models, query, favoriteSet, minPrivacy]);
 
     const selected = models.find((model) => model.id === value);
-    const isAllowed = (model: Model) => meetsPrivacy(model.privacy, minPrivacy);
 
     const openPicker = () => {
+        // Open upward if the list doesn't fit below, but does fit better above
+        const rect = containerRef.current?.getBoundingClientRect();
+        if (rect) {
+            const spaceBelow = window.innerHeight - rect.bottom;
+            setOpenUpward(
+                spaceBelow < DROPDOWN_HEIGHT && rect.top > spaceBelow,
+            );
+        }
         setQuery('');
         setOpen(true);
     };
@@ -221,7 +238,8 @@ function ModelPickerView({
             {open && (
                 <div
                     className={cn(
-                        'absolute right-0 top-full mt-1 z-50 w-[max(100%,22rem)]',
+                        'absolute right-0 z-50 w-[max(100%,22rem)]',
+                        openUpward ? 'bottom-full mb-1' : 'top-full mt-1',
                         'bg-white rounded-lg shadow-lg border border-gray-200 ring-1 ring-black/5',
                     )}
                 >

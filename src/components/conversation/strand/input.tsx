@@ -1,29 +1,16 @@
-import { eq, type Row, update, upsert } from '@bensku/y-query';
+import { eq, type Row, update } from '@bensku/y-query';
 import { useQuery, useRow } from '@bensku/y-query-react';
-import {
-    ChevronDown,
-    File as FileIcon,
-    Paperclip,
-    Send,
-    X,
-} from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
-import {
-    sourceBadgeStyles,
-    sourceLabels,
-} from '@/components/settings/persona/constants';
+import { File as FileIcon, Paperclip, Send, X } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { useSpace, useSpaceDoc } from '@/context/space';
 import { useOptionalUser } from '@/context/user';
 import { useAutoExpandingTextarea } from '@/hooks/useAutoExpandingTextarea';
-import {
-    type PersonaWithSource,
-    useAvailablePersonas,
-} from '@/hooks/useAvailablePersonas';
+import { useAvailablePersonas } from '@/hooks/useAvailablePersonas';
 import { ChoiceTable, type NodeTable } from '@/tables/node';
-import { type Persona, PersonaSelectionTable } from '@/tables/persona';
 import { UserSettingsTable } from '@/tables/user';
 import { normalizeMediaType } from '@/utils/media-type';
 import { type FileAttachment, useSendMessage } from '../hooks/useSendMessage';
+import { PersonaBar } from './persona-bar';
 
 async function uploadFile(
     spaceId: string,
@@ -77,8 +64,13 @@ export function MessageInput({
     );
 
     // Get all personas (instance + space + user) and user's selection
-    const { allPersonasWithSource, enabledPersonaIds, enabledPersonas } =
-        useAvailablePersonas(doc);
+    const {
+        allPersonasWithSource,
+        importablePersonas,
+        slots,
+        selectedPersonas,
+        enabledPersonas,
+    } = useAvailablePersonas(doc);
     const user = useOptionalUser();
     const userDoc = user?.userDoc ?? null;
 
@@ -200,16 +192,6 @@ export function MessageInput({
         }
     };
 
-    const togglePersona = (id: string, enabled: boolean) => {
-        const newPersonas = enabled
-            ? [...enabledPersonaIds, id]
-            : enabledPersonaIds.filter((p) => p !== id);
-        upsert(doc, PersonaSelectionTable, {
-            key: 'default-user',
-            personaIds: newPersonas,
-        });
-    };
-
     const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
         if (e.key === 'Enter') {
             const isModified = e.ctrlKey || e.metaKey;
@@ -251,17 +233,18 @@ export function MessageInput({
                 onDrop={handleDrop}
             >
                 {/* Header */}
-                <div className="flex items-center gap-2 mb-3">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-500">
+                <div className="flex items-start gap-2 mb-3">
+                    <span className="inline-flex items-center gap-1.5 py-1 text-xs font-medium text-gray-500 shrink-0">
                         <span className="w-1.5 h-1.5 rounded-full bg-gray-400" />
                         Draft
                     </span>
-                    <span className="text-xs text-gray-400">→</span>
-                    <PersonaSelector
+                    <span className="py-1 text-xs text-gray-400">→</span>
+                    <PersonaBar
+                        spaceDoc={doc}
+                        slots={slots}
+                        selectedPersonas={selectedPersonas}
                         allPersonasWithSource={allPersonasWithSource}
-                        enabledPersonas={enabledPersonaIds}
-                        personas={enabledPersonas}
-                        togglePersona={togglePersona}
+                        importablePersonas={importablePersonas}
                     />
                 </div>
 
@@ -373,111 +356,6 @@ export function MessageInput({
                     </div>
                 </div>
             </div>
-        </div>
-    );
-}
-
-function PersonaSelector({
-    allPersonasWithSource,
-    enabledPersonas,
-    personas,
-    togglePersona,
-}: {
-    allPersonasWithSource: PersonaWithSource[];
-    enabledPersonas: string[];
-    personas: Persona[];
-    togglePersona: (id: string, enabled: boolean) => void;
-}) {
-    const [isOpen, setIsOpen] = useState(false);
-    const [openUpward, setOpenUpward] = useState(false);
-    const buttonRef = useRef<HTMLButtonElement>(null);
-
-    useEffect(() => {
-        if (isOpen && buttonRef.current) {
-            const rect = buttonRef.current.getBoundingClientRect();
-            const spaceBelow = window.innerHeight - rect.bottom;
-            const dropdownHeight = 200; // Approximate max height of dropdown
-            setOpenUpward(spaceBelow < dropdownHeight);
-        }
-    }, [isOpen]);
-
-    return (
-        <div className="relative">
-            <button
-                ref={buttonRef}
-                type="button"
-                onClick={() => setIsOpen(!isOpen)}
-                className="inline-flex items-center gap-1 text-xs text-gray-500 hover:text-gray-700 transition-colors"
-            >
-                <span>
-                    {personas.length === 0
-                        ? 'None'
-                        : personas.length === 1
-                          ? personas[0]?.title || personas[0]?.key
-                          : `${personas.length} personas`}
-                </span>
-                <ChevronDown
-                    className={`w-3 h-3 transition-transform ${isOpen ? 'rotate-180' : ''}`}
-                    aria-hidden="true"
-                />
-            </button>
-
-            {isOpen && (
-                <>
-                    {/* biome-ignore lint/a11y/noStaticElementInteractions: Backdrop for click-outside */}
-                    <div
-                        className="fixed inset-0 z-0"
-                        onClick={() => setIsOpen(false)}
-                        onKeyDown={() => {}}
-                        role="presentation"
-                    />
-                    <div
-                        className={`absolute left-0 w-64 bg-white rounded-lg shadow-lg border border-gray-200 py-1 z-10 ${
-                            openUpward ? 'bottom-full mb-1' : 'top-full mt-1'
-                        }`}
-                    >
-                        {allPersonasWithSource.length === 0 ? (
-                            <div className="px-3 py-2 text-sm text-gray-500">
-                                No personas available
-                            </div>
-                        ) : (
-                            allPersonasWithSource.map(({ persona, source }) => {
-                                const isEnabled = enabledPersonas.includes(
-                                    persona.key,
-                                );
-                                return (
-                                    <button
-                                        key={persona.key}
-                                        type="button"
-                                        onClick={() =>
-                                            togglePersona(
-                                                persona.key,
-                                                !isEnabled,
-                                            )
-                                        }
-                                        className="w-full flex items-center gap-2 px-3 py-2 text-sm hover:bg-gray-50"
-                                    >
-                                        <input
-                                            type="checkbox"
-                                            checked={isEnabled}
-                                            onChange={() => {}}
-                                            className="rounded border-gray-300"
-                                        />
-                                        <span className="font-medium truncate">
-                                            {persona.title || persona.key}
-                                        </span>
-                                        <span
-                                            className={`ml-auto px-1.5 py-0.5 text-xs font-medium rounded-full ${sourceBadgeStyles[source]}`}
-                                        >
-                                            {sourceLabels[source]}
-                                        </span>
-                                    </button>
-                                );
-                            })
-                        )}
-                    </div>
-                </>
-            )}
         </div>
     );
 }

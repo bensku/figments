@@ -23,6 +23,12 @@ interface BaseFeature<T> {
      * This feature requires one of these toggle or dummy features to be true.
      */
     requiresToggles?: string[];
+
+    /**
+     * Whether to offer this feature in quick customization of presets (next
+     * to message input). Other features can only be changed in settings.
+     */
+    quickSetting?: boolean;
 }
 
 export interface SimpleFeature extends BaseFeature<boolean> {

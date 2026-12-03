@@ -194,7 +194,7 @@ export const DiscoverConfig = z.object({
     /**
      * Expected privacy of discovered models. This depends on the account,
      * so set it to match what your agreements and settings guarantee.
-     * 
+     *
      * Default is conservative estimate of what information was available
      * at the time Figments was built. It is therefore HIGHLY recommended
      * that you set this explicitly.

@@ -8,7 +8,9 @@ import { useOptionalUser } from '@/context/user';
 import {
     type Persona,
     PersonaSelectionTable,
+    type PersonaSlot,
     PersonaTable,
+    selectionSlots,
 } from '@/tables/persona';
 
 export interface PersonaWithSource {
@@ -16,9 +18,13 @@ export interface PersonaWithSource {
     source: PersonaSource;
 }
 
+export interface SelectedPersona extends PersonaWithSource {
+    slot: PersonaSlot;
+}
+
 /**
  * Hook to get all available personas from instance, space, and user sources.
- * Also returns the currently enabled personas based on user selection.
+ * Also returns the currently selected personas based on user selection.
  */
 export function useAvailablePersonas(spaceDoc: Y.Doc) {
     const instancePersonas = useOptionalInstance()?.data?.personas ?? [];
@@ -77,7 +83,18 @@ export function useAvailablePersonas(spaceDoc: Y.Doc) {
         [allPersonasWithSource],
     );
 
-    const defaultPersonas = allPersonas[0] ? [allPersonas[0].key] : [];
+    // User presets that could be imported to this space
+    const importablePersonas = useMemo(() => {
+        const spacePersonaKeys = new Set(spacePersonas.map((p) => p.key));
+        return userPersonas
+            .filter(
+                (p) =>
+                    !spacePersonaKeys.has(p.key) &&
+                    (p.type ?? 'preset') === 'preset',
+            )
+            .sort((a, b) => a.title.localeCompare(b.title))
+            .map((p): PersonaWithSource => ({ persona: p, source: 'user' }));
+    }, [spacePersonas, userPersonas]);
 
     const personaSelection = useRow(
         spaceDoc,
@@ -85,10 +102,30 @@ export function useAvailablePersonas(spaceDoc: Y.Doc) {
         'default-user',
         'content',
     );
-    const enabledPersonaIds = personaSelection?.personaIds ?? defaultPersonas;
+    const firstPersona = allPersonas[0];
+    const slots = useMemo(
+        () =>
+            selectionSlots(personaSelection) ??
+            (firstPersona
+                ? [{ id: 'default', personaId: firstPersona.key }]
+                : []),
+        [personaSelection, firstPersona],
+    );
 
-    const enabledPersonas = allPersonas.filter((value) =>
-        enabledPersonaIds.includes(value.key),
+    // Slots whose personas are available, in selection order
+    const selectedPersonas = useMemo(() => {
+        const byKey = new Map(
+            allPersonasWithSource.map((p) => [p.persona.key, p]),
+        );
+        return slots.flatMap((slot): SelectedPersona[] => {
+            const persona = byKey.get(slot.personaId);
+            return persona ? [{ ...persona, slot }] : [];
+        });
+    }, [slots, allPersonasWithSource]);
+
+    const enabledPersonas = useMemo(
+        () => selectedPersonas.map((p) => p.persona),
+        [selectedPersonas],
     );
 
     return {
@@ -96,9 +133,13 @@ export function useAvailablePersonas(spaceDoc: Y.Doc) {
         allPersonasWithSource,
         /** All personas (flat list) */
         allPersonas,
-        /** IDs of currently enabled personas */
-        enabledPersonaIds,
-        /** Currently enabled personas */
+        /** User presets that are not yet in this space */
+        importablePersonas,
+        /** Current selection, including personas that are not available */
+        slots,
+        /** Selected personas that are available */
+        selectedPersonas,
+        /** Personas that reply to new messages; may contain duplicates */
         enabledPersonas,
     };
 }

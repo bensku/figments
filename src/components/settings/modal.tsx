@@ -1,9 +1,13 @@
 import { useEffect, useState } from 'react';
-import { PersonaEditor } from '@/components/settings/persona/editor';
+import {
+    type OpenPersona,
+    PersonaEditor,
+} from '@/components/settings/persona/editor';
 import { Modal } from '@/components/ui/modal';
 import { useInstance } from '@/context/instance';
 import { useSpace } from '@/context/space';
 import { useUser } from '@/context/user';
+import type { Persona } from '@/tables/persona';
 import { cn } from '@/utils/cn';
 import { GeneralSettings } from './general';
 
@@ -11,13 +15,21 @@ interface SettingsModalProps {
     isOpen: boolean;
     onClose: () => void;
     defaultTab?: SettingsTab;
+    /**
+     * Preset to open in editor. Overrides defaultTab.
+     */
+    openPersona?: OpenPersona;
+    onPersonaSaved?: (persona: Persona) => void;
 }
 
 export function SettingsModal({
     isOpen,
     onClose,
-    defaultTab = 'general',
+    defaultTab: requestedTab = 'general',
+    openPersona,
+    onPersonaSaved,
 }: SettingsModalProps) {
+    const defaultTab = openPersona ? 'personas' : requestedTab;
     const { userDoc } = useUser();
     const { spaceDoc } = useSpace();
     const { data: instance, loading: instanceLoading } = useInstance();
@@ -69,6 +81,12 @@ export function SettingsModal({
                                     instancePersonas={instance?.personas ?? []}
                                     models={instance?.models ?? []}
                                     tools={instance?.tools ?? []}
+                                    openPersona={
+                                        activeTab === 'personas'
+                                            ? openPersona
+                                            : undefined
+                                    }
+                                    onPersonaSaved={onPersonaSaved}
                                 />
                             </div>
                         )}

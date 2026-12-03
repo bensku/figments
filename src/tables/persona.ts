@@ -23,6 +23,17 @@ import { deepEqual } from '@/utils/equal';
 export const PersonaTable = table('personas', PersonaConfig);
 
 /**
+ * A place for persona in the persona selection. Same persona can be selected
+ * many times, so it needs an id of its own.
+ */
+export const PersonaSlot = z.object({
+    id: z.string(),
+    personaId: z.string(),
+});
+
+export type PersonaSlot = z.output<typeof PersonaSlot>;
+
+/**
  * Enabled personas for users within a space.
  */
 export const PersonaSelectionTable = table(
@@ -34,11 +45,35 @@ export const PersonaSelectionTable = table(
         key: z.string(),
 
         /**
-         * Ids of personas that have been enabled.
+         * Personas that reply to new messages, in order.
          */
-        personaIds: z.array(z.string()),
+        slots: z.array(PersonaSlot).optional(),
+
+        /**
+         * Ids of personas that have been enabled.
+         * @deprecated Replaced by slots; only read when there are no slots.
+         */
+        personaIds: z.array(z.string()).optional(),
     }),
 );
+
+/**
+ * Gets slots of a persona selection, or null if nothing has been selected yet.
+ */
+export function selectionSlots(
+    selection: Row<typeof PersonaSelectionTable> | null,
+): PersonaSlot[] | null {
+    if (!selection) {
+        return null;
+    }
+    if (selection.slots) {
+        return selection.slots;
+    }
+    return (selection.personaIds ?? []).map((personaId) => ({
+        id: personaId, // Legacy selections can't have duplicates
+        personaId,
+    }));
+}
 
 export type Persona = Row<typeof PersonaTable>;
 

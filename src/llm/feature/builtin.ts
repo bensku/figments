@@ -7,6 +7,7 @@ registerFeature({
         'Reason internally to improve answer quality. Also known as reasoning, test-time compute.',
     type: 'toggle',
     defaultValue: false,
+    quickSetting: true,
 });
 
 registerFeature({
@@ -38,6 +39,7 @@ registerFeature({
     max: 16000,
     defaultValue: 4000,
     requiresToggles: ['thinking', 'alwaysThinking'],
+    quickSetting: true,
 });
 
 registerFeature({
@@ -54,6 +56,7 @@ registerFeature({
     ],
     defaultValue: 'medium',
     requiresToggles: ['thinking', 'alwaysThinking'],
+    quickSetting: true,
 });
 
 registerFeature({
@@ -94,6 +97,7 @@ registerFeature({
         { id: 'high', title: 'High' },
     ],
     defaultValue: 'medium',
+    quickSetting: true,
 });
 
 registerFeature({

@@ -16,6 +16,11 @@ interface FeatureListProps {
     onUpdate: (featureId: string, value: boolean | number | string) => void;
     onRemove: (featureId: string) => void;
     isReadOnly: boolean;
+    /**
+     * Which features to show. Hidden features still count for
+     * requiresToggles of shown features.
+     */
+    visible?: (feature: Feature) => boolean;
 }
 
 export function FeatureList({
@@ -24,6 +29,7 @@ export function FeatureList({
     onUpdate,
     onRemove,
     isReadOnly,
+    visible = () => true,
 }: FeatureListProps) {
     // Track expanded state for collapsible multiline text features
     // Initialize based on whether features have non-empty values
@@ -174,6 +180,8 @@ export function FeatureList({
     };
 
     return (
-        <div className={SPACING.SECTION_GAP}>{features.map(renderFeature)}</div>
+        <div className={SPACING.SECTION_GAP}>
+            {features.filter(visible).map(renderFeature)}
+        </div>
     );
 }
