@@ -21,6 +21,8 @@ export function useSendMessage(
     const sendReply = (text: string, files?: FileAttachment[]) => {
         if (!provider) return;
         if (!text.trim() && (!files || files.length === 0)) return;
+        // Reply would not see sandbox of parent until it completes
+        if (parentNode && !parentNode.completed) return;
 
         const parentId = parentNode?.key ?? 'root';
 

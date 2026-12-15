@@ -31,11 +31,20 @@ export interface Model {
     features: Feature[];
 }
 
+/**
+ * Sandbox that admin has configured for personas to use.
+ */
+export interface SandboxInfo {
+    id: string;
+    displayName: string;
+}
+
 interface InstanceData {
     personas: Persona[];
     models: Model[];
     tools: ToolMeta[];
     skills: SkillMetadata[];
+    sandboxes: SandboxInfo[];
 }
 
 interface InstanceContextValue {
@@ -72,9 +81,14 @@ export function InstanceProvider({ children }: InstanceProviderProps) {
                 if (!res.ok) throw new Error('Failed to fetch instance skills');
                 return res.json() as Promise<SkillMetadata[]>;
             }),
+            fetch('/api/instance/sandboxes').then((res) => {
+                if (!res.ok)
+                    throw new Error('Failed to fetch instance sandboxes');
+                return res.json() as Promise<SandboxInfo[]>;
+            }),
         ])
-            .then(([personas, models, tools, skills]) =>
-                setData({ personas, models, tools, skills }),
+            .then(([personas, models, tools, skills, sandboxes]) =>
+                setData({ personas, models, tools, skills, sandboxes }),
             )
             .catch(console.error)
             .finally(() => setLoading(false));

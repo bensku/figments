@@ -17,6 +17,12 @@ import { ToolList } from './tool-list';
 
 type FormMode = 'view' | 'edit' | 'create';
 
+/**
+ * Select value for no sandbox. Select can't have an empty value, since that
+ * shows its placeholder instead.
+ */
+const NO_SANDBOX = '__none__';
+
 interface PersonaFormProps {
     mode: FormMode;
     personaType: 'preset' | 'agent';
@@ -62,6 +68,7 @@ export function PersonaForm({
     const [skills, setSkills] = useState<SkillsConfig>(
         persona?.skills ?? DEFAULT_SKILLS,
     );
+    const [sandbox, setSandbox] = useState(persona?.sandbox);
     const [agents, setAgents] = useState<string[]>(persona?.agents ?? []);
     const [maxToolCalls, setMaxToolCalls] = useState(
         persona?.maxToolCalls ?? 10,
@@ -86,6 +93,7 @@ export function PersonaForm({
         setFeatures(persona?.features ?? []);
         setEnabledTools(persona?.tools ?? []);
         setSkills(persona?.skills ?? DEFAULT_SKILLS);
+        setSandbox(persona?.sandbox);
         setAgents(persona?.agents ?? []);
         setMaxToolCalls(persona?.maxToolCalls ?? 10);
         setAgentDescription(persona?.agentConfig?.description ?? '');
@@ -101,8 +109,9 @@ export function PersonaForm({
     );
     const availableFeatures = selectedModel?.features ?? [];
 
+    const instance = useOptionalInstance()?.data;
     // Skills that exist on this instance
-    const instanceSkills = useOptionalInstance()?.data?.skills ?? [];
+    const instanceSkills = instance?.skills ?? [];
     // Tools that are enabled without being selected, and the skills that
     // enable them; must match what toolsForPersona() does on server
     const toolsFromSkills = useMemo(() => {
@@ -120,9 +129,28 @@ export function PersonaForm({
         }
         return result;
     }, [instanceSkills, skills]);
-    const usesSandbox =
+    // Server refuses to generate if these are used without sandbox
+    const needsSandbox =
         enabledTools.length > 0 ||
         instanceSkills.some((skill) => isSkillDiscoverable(skills, skill.name));
+
+    // Sandboxes that admin has configured
+    const instanceSandboxes = instance?.sandboxes ?? [];
+    // Persona may refer to a sandbox that has since been removed
+    const sandboxMissing =
+        !!sandbox &&
+        !!instance &&
+        !instanceSandboxes.some((s) => s.id === sandbox);
+    const sandboxOptions = [
+        { value: NO_SANDBOX, label: 'None' },
+        ...instanceSandboxes.map((s) => ({
+            value: s.id,
+            label: s.displayName,
+        })),
+        ...(sandboxMissing
+            ? [{ value: sandbox, label: `Unavailable (${sandbox})` }]
+            : []),
+    ];
 
     const updateFeature = (
         featureId: string,
@@ -238,6 +266,7 @@ export function PersonaForm({
             features,
             tools: enabledTools,
             skills,
+            sandbox,
             agents: personaType === 'preset' ? agents : [],
             maxToolCalls,
             agentCallMode: 'tool',
@@ -432,6 +461,46 @@ export function PersonaForm({
                     </div>
                 )}
 
+                {(instanceSandboxes.length > 0 || sandbox) && (
+                    <div className="pt-2 border-t border-gray-100">
+                        <label
+                            htmlFor="sandbox"
+                            className="block text-xs font-medium text-gray-700 mb-1"
+                        >
+                            Sandbox
+                        </label>
+                        <Select
+                            id="sandbox"
+                            size="sm"
+                            options={sandboxOptions}
+                            value={sandbox ?? NO_SANDBOX}
+                            onChange={(v) =>
+                                setSandbox(v === NO_SANDBOX ? undefined : v)
+                            }
+                            disabled={isReadOnly}
+                        />
+                        <p className="text-xs text-gray-500 mt-1">
+                            {sandbox
+                                ? 'The model runs code in the sandbox to use its skills and tools. Instructions will be added to its system prompt.'
+                                : 'Without a sandbox, the model cannot use skills or tools.'}
+                        </p>
+                        {sandboxMissing && (
+                            <p className="text-xs text-amber-700 mt-1">
+                                This sandbox no longer exists. Choose another
+                                one or the model cannot reply.
+                            </p>
+                        )}
+                    </div>
+                )}
+
+                {needsSandbox && !sandbox && instance && (
+                    <p className="pt-2 border-t border-gray-100 text-xs text-amber-700">
+                        {instanceSandboxes.length > 0
+                            ? 'Skills and tools need a sandbox. Choose one above, or the model cannot reply.'
+                            : 'Skills and tools need a sandbox, but none are available. Turn them off, or the model cannot reply.'}
+                    </p>
+                )}
+
                 {instanceSkills.length > 0 && (
                     <div className="pt-2 border-t border-gray-100">
                         <span className="block text-xs font-medium text-gray-700 mb-2">
@@ -476,14 +545,6 @@ export function PersonaForm({
                             isReadOnly={isReadOnly}
                         />
                     </div>
-                )}
-
-                {usesSandbox && (
-                    <p className="pt-2 border-t border-gray-100 text-xs text-gray-500">
-                        The model gets a sandbox, where it runs code to use its
-                        skills and tools. Files attached to messages are put
-                        there.
-                    </p>
                 )}
 
                 <div className="pt-2 border-t border-gray-100">

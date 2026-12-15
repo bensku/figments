@@ -8,7 +8,7 @@ import type { ModelPrivacy } from '@/config/schema';
 import { deleteAttachments } from '@/llm/attachment';
 import { generateFragments } from '@/llm/generate';
 import { resolveMinPrivacy, strictestPrivacy } from '@/llm/privacy';
-import { SANDBOX_RUNTIME, spaceSandboxOwner } from '@/sandbox';
+import { SANDBOX_TYPES, spaceSandboxOwner } from '@/sandbox';
 import {
     ChoiceTable,
     EventTable,
@@ -195,8 +195,11 @@ export const hocuspocus = new Hocuspocus({
                                 }
                                 // Clear stale token counts so they're not displayed
                                 // until the new generation reports fresh ones
+                                // Not completed again until checkpointed;
+                                // replies must not continue from old sandbox
                                 update(doc, NodeTable, {
                                     key: node.key,
+                                    completed: false,
                                     inputTokens: undefined,
                                     cachedInputTokens: undefined,
                                     outputTokens: undefined,
@@ -310,7 +313,10 @@ async function deleteSpace(userId: string, spaceId: string) {
 async function deleteSpaceData(userId: string, spaceId: string) {
     const documentName = `${userId}/${spaceId}`;
     const results = await Promise.allSettled([
-        SANDBOX_RUNTIME.deleteCheckpoints(spaceSandboxOwner(userId, spaceId)),
+        // Personas of the space may have used different sandbox runtimes
+        ...Object.values(SANDBOX_TYPES).map((runtime) =>
+            runtime.deleteCheckpoints(spaceSandboxOwner(userId, spaceId)),
+        ),
         deleteAttachments(userId, spaceId),
         BLOBS.delete(`docs/${documentName}`),
     ]);

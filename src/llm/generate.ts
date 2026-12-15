@@ -16,16 +16,10 @@ import { CONFIG } from '@/config';
 import type { ModelPrivacy } from '@/config/schema';
 import { saveAttachment } from '@/llm/attachment';
 import { type CacheStyle, createCacheMiddleware } from '@/llm/cache';
-import { SANDBOX_RUNTIME, spaceSandboxOwner } from '@/sandbox';
 import type { Sandbox } from '@/sandbox/api';
 import { sandboxAccessTools } from '@/sandbox/tool';
 import { openDocServer } from '@/sync/server';
-import {
-    ChoiceTable,
-    EventTable,
-    FragmentTable,
-    NodeTable,
-} from '@/tables/node';
+import { ChoiceTable, FragmentTable, NodeTable } from '@/tables/node';
 import { SpaceTable } from '@/tables/user';
 import {
     type Citation,
@@ -44,6 +38,7 @@ import { PROVIDER_QUIRKS } from './feature/quirk';
 import { MODEL_MAP, type Model } from './model';
 import { getPersona } from './persona';
 import { meetsPrivacy } from './privacy';
+import { type ActiveSandbox, checkpointSandbox, newSandbox } from './sandbox';
 import { skillsForPersona } from './skill';
 import { installSkills } from './skill/install';
 import { skillTools } from './skill/tool';
@@ -52,19 +47,9 @@ import { installToolDocs } from './tool/docs';
 import { isFileToolOutput, viewableMediaTypes } from './tool/files';
 import { type ToolCallStart, ToolRunner } from './tool/runner';
 import { conversationUploads, installUploads, type Upload } from './upload';
+import { FragmentWriter } from './writer';
 
 type FragmentRole = Row<typeof FragmentTable>['role'];
-
-/**
- * Sandboxes that are being checkpointed after generation of their nodes
- * completed. Generation of a descendant must wait for that, or it would
- * continue from an older sandbox.
- */
-const PENDING_CHECKPOINTS = new Map<string, Promise<void>>();
-
-function pendingCheckpointKey(userId: string, spaceId: string, node: string) {
-    return `${userId}/${spaceId}/${node}`;
-}
 
 /**
  * Generates content of a node.
@@ -82,46 +67,14 @@ export async function generateFragments(
     minPrivacy: ModelPrivacy | undefined,
     signal?: AbortSignal,
 ) {
-    let offset = 0;
-    /**
-     * Appends a fragment to currently generated node.
-     * @param data Fragment data.
-     * @returns The newly appended fragment. You can write text to it.
-     */
-    const newFragment = (data: Row<typeof FragmentTable>['data']) => {
-        const key = crypto.randomUUID();
-        upsert(doc, FragmentTable, {
-            key,
-            node: node.key,
-            role,
-            offset,
-            createdAt: Date.now(),
-            data,
-        });
+    const writer = new FragmentWriter(doc, node, role);
 
-        // We'll need to add fragments between the current ones after the fact
-        // because AI SDK's streaming support has tendency to filter "unimportant" details
-        // such as entire server-side tool calls out...
-        // And it turns out, LLM APIs are VERY picky about where those should be put to :/
-        offset += 100;
-
-        // biome-ignore lint/style/noNonNullAssertion: we just created this
-        return getKey(doc, FragmentTable, key)!;
-    };
-    const newEvent = (type: Row<typeof EventTable>['type']) => {
-        upsert(doc, EventTable, {
-            key: crypto.randomUUID(),
-            node: node.key,
-            type,
-            time: Date.now(),
-        });
-    };
     /**
      * Ends generation before anything is sent to the model, showing why.
      * The node must still be completed, or it would seem to generate forever.
      */
     const failBeforeStart = (message: string) => {
-        newFragment({ type: 'error', kind: 'internal', message });
+        writer.fragment({ type: 'error', kind: 'internal', message });
         update(doc, NodeTable, {
             key: node.key,
             completed: true,
@@ -129,7 +82,7 @@ export async function generateFragments(
             sandboxId: undefined,
         });
     };
-    newEvent('generate_start'); // Started processing the generation request
+    writer.event('generate_start'); // Started processing the generation request
 
     let persona = getPersona(doc, node.author);
     if (!persona) {
@@ -143,7 +96,7 @@ export async function generateFragments(
             );
             return;
         } else {
-            newFragment({
+            writer.fragment({
                 type: 'warning',
                 message:
                     'Preset was not available, continuing with default preset.',
@@ -165,7 +118,7 @@ export async function generateFragments(
             );
             return;
         } else {
-            newFragment({
+            writer.fragment({
                 type: 'warning',
                 message:
                     'The AI model used by preset is not available. Continuing with default model.',
@@ -173,7 +126,7 @@ export async function generateFragments(
         }
     }
     // Never send anything to models that user doesn't trust with it
-    // Checked after picking the model, so that this applies to fallbacks too
+    // While UI blocks selecting such models, user settings or model's privacy guarantees might change over time
     if (!meetsPrivacy(model.config.privacy, minPrivacy)) {
         failBeforeStart(
             `Privacy of model ${model.config.displayName} does not meet your minimum requirements. Pick a different model, or change the level in settings.`,
@@ -190,130 +143,41 @@ export async function generateFragments(
     // Guest tools, i.e. the tools the model will call from sandbox using JS
     const guestTools = toolsForPersona(persona, skills.discoverable);
 
+    // If we have any skills or tools, we NEED the sandbox!
+    if (
+        !persona.sandbox &&
+        (guestTools.tools.length > 0 || skills.discoverable.length > 0)
+    ) {
+        failBeforeStart(
+            'Tools and skills require sandbox. Enable it for the preset or disable the tools and skills.',
+        );
+        return;
+    }
+
     // Generate system prompts that includes skill index (if we have skills)
     // Empty system prompt is not sent at all; some providers reject it
     const system =
         systemPrompt(persona.systemPrompt ?? '', skills, guestTools) ||
         undefined;
 
-    // If we have ANY tools or skills, the model gets a sandbox
-    const usesSandbox =
-        guestTools.tools.length > 0 || skills.discoverable.length > 0;
-    // Files from user are then put there, instead of giving them to the
-    // model. Set once they are there, since that decides their paths.
-    let uploads: Map<string, Upload> | undefined;
-
     // Create host tools, i.e. the tools we'll expose DIRECTLY to the model
     const hostTools: ToolSet = {
         ...personaToTools(model.config.provider, persona),
     };
     let sandbox: Sandbox | undefined;
+    let activeSandbox: ActiveSandbox | undefined;
     // Stops guest tool calls that are still running when generation ends
     const guestToolAbort = new AbortController();
-    // Called once generation is in a state where its failure is reported
-    const setupSandbox = async () => {
-        // Load sandbox and give model access to it
-        // Only LLM nodes have sandboxId, our immediate parent is user node
-        let checkpointId: string | undefined;
-        for (
-            let ancestor = getKey(doc, NodeTable, node.parentId);
-            ancestor && !checkpointId;
-            ancestor = getKey(doc, NodeTable, ancestor.parentId)
-        ) {
-            // Ancestor may have completed, but still be saving its sandbox
-            await PENDING_CHECKPOINTS.get(
-                pendingCheckpointKey(userId, spaceId, ancestor.key),
-            );
-            checkpointId = getKey(doc, NodeTable, ancestor.key)?.sandboxId;
-        }
-        // Checkpoints are deleted with the space, see deleteSpace()
-        const owner = spaceSandboxOwner(userId, spaceId);
-        sandbox = checkpointId
-            ? await SANDBOX_RUNTIME.fork(checkpointId, owner)
-            : await SANDBOX_RUNTIME.create({}, owner); // TODO sandbox options
-        // System prompt tells model where skills are; reinstall in case they've changed
-        await installSkills(sandbox, skills.discoverable, guestTools.tools);
-        // System prompt has only tool names; the rest is in these docs
-        await installToolDocs(sandbox, guestTools.tools);
-        // Context tells model where files from user are
-        uploads = await installUploads(
-            sandbox,
-            userId,
-            spaceId,
-            conversationUploads(doc, node),
-        );
-        // Calls in progress, by call id
-        const guestCalls = new Map<string, ToolCallStart>();
-        const guestToolRunner = new ToolRunner(
-            guestTools.tools,
-            // Stored like calls that the model makes itself, so that UI
-            // shows them the same way; they are not sent to models
-            (event) => {
-                if (event.type === 'start') {
-                    guestCalls.set(event.callId, event);
-                    newFragment({
-                        type: 'toolCall',
-                        callId: event.callId,
-                        toolName: event.toolName,
-                        input: displayValue(event.input),
-                        parent: event.parentId,
-                    });
-                    return;
-                }
-                const call = guestCalls.get(event.callId);
-                guestCalls.delete(event.callId);
-                if (!call) {
-                    return;
-                }
-                newFragment({
-                    type: 'toolResult',
-                    callId: event.callId,
-                    toolName: call.toolName,
-                    // Same shapes as results of model's calls have
-                    output:
-                        event.error === undefined
-                            ? {
-                                  type: 'json',
-                                  value: displayValue(event.output) ?? null,
-                              }
-                            : { type: 'error-text', value: event.error },
-                    parent: call.parentId,
-                });
-            },
-            guestToolAbort.signal,
-            guestTools.configs,
-        );
-        // Files that model views are kept, since they are part of the context
-        const mediaTypes = viewableMediaTypes(model);
-        Object.assign(
-            hostTools,
-            sandboxAccessTools(
-                sandbox,
-                guestToolRunner,
-                guestTools.tools.length > 0,
-                mediaTypes.length > 0
-                    ? {
-                          mediaTypes,
-                          save: (mediaType, data) =>
-                              saveAttachment(userId, spaceId, mediaType, data),
-                      }
-                    : undefined,
-            ),
-        );
-        // Skills are in sandbox, but model gets one host tool for loading them
-        Object.assign(hostTools, skillTools(skills, guestTools.tools));
-        newEvent('sandbox_ready');
-    };
 
     // Checkpoints the sandbox and stores id of the checkpoint to node
-    const saveSandbox = async (sandbox: Sandbox) => {
+    const saveSandbox = async ({ sandbox, type }: ActiveSandbox) => {
         try {
-            const sandboxId = await sandbox.checkpoint();
+            const sandboxId = await checkpointSandbox({ sandbox, type });
             update(doc, NodeTable, { key: node.key, sandboxId });
         } catch (e) {
             // Next generation continues from the previous checkpoint, if any
             console.warn('Sandbox checkpoint failed', e);
-            newFragment({
+            writer.fragment({
                 type: 'warning',
                 message:
                     'Saving the sandbox failed. Files changed during this message were lost.',
@@ -323,8 +187,10 @@ export async function generateFragments(
                 .destroy()
                 .catch((e) => console.warn('Sandbox cleanup failed', e));
         }
-        newEvent('sandbox_done');
+        writer.event('sandbox_done');
     };
+
+    let uploads: Map<string, Upload> | undefined;
 
     let errored = false;
     let inputTokens: number | undefined;
@@ -334,8 +200,101 @@ export async function generateFragments(
     let context: Awaited<ReturnType<typeof loadContext>> = [];
     try {
         // Before context, which tells model where its files are in sandbox
-        if (usesSandbox) {
-            await setupSandbox();
+        if (persona.sandbox) {
+            activeSandbox = await newSandbox(
+                doc,
+                persona.sandbox,
+                node,
+                userId,
+                spaceId,
+            );
+            if (!activeSandbox) {
+                // Init failed! This shouldn't normally happen
+                failBeforeStart(
+                    'This sandbox is no longer available. You will need to start a new space.',
+                );
+                return;
+            }
+            sandbox = activeSandbox.sandbox;
+
+            // System prompt tells model where skills are; reinstall in case they've changed
+            await installSkills(sandbox, skills.discoverable, guestTools.tools);
+            // System prompt has only tool names; the rest is in these docs
+            await installToolDocs(sandbox, guestTools.tools);
+            // Context tells model where files from user are
+            uploads = await installUploads(
+                sandbox,
+                userId,
+                spaceId,
+                conversationUploads(doc, node),
+            );
+
+            // Pair tool results to their calls
+            const guestCalls = new Map<string, ToolCallStart>();
+            const guestToolRunner = new ToolRunner(
+                guestTools.tools,
+                (event) => {
+                    if (event.type === 'start') {
+                        // Tool call
+                        guestCalls.set(event.callId, event);
+                        writer.fragment({
+                            type: 'toolCall',
+                            callId: event.callId,
+                            toolName: event.toolName,
+                            input: displayValue(event.input),
+                            parent: event.parentId,
+                        });
+                        return;
+                    }
+                    // Tool result... ?
+                    const call = guestCalls.get(event.callId);
+                    guestCalls.delete(event.callId);
+                    if (!call) {
+                        return; // ???
+                    }
+                    writer.fragment({
+                        type: 'toolResult',
+                        callId: event.callId,
+                        toolName: call.toolName,
+                        // Same shapes as results of model's calls have
+                        output:
+                            event.error === undefined
+                                ? {
+                                      type: 'json',
+                                      value: displayValue(event.output) ?? null,
+                                  }
+                                : { type: 'error-text', value: event.error },
+                        parent: call.parentId,
+                    });
+                },
+                guestToolAbort.signal,
+                guestTools.configs,
+            );
+            // Files that model views are kept, since they are part of the context
+            const mediaTypes = viewableMediaTypes(model);
+            Object.assign(
+                hostTools,
+                sandboxAccessTools(
+                    sandbox,
+                    guestToolRunner,
+                    guestTools.tools.length > 0,
+                    mediaTypes.length > 0
+                        ? {
+                              mediaTypes,
+                              save: (mediaType, data) =>
+                                  saveAttachment(
+                                      userId,
+                                      spaceId,
+                                      mediaType,
+                                      data,
+                                  ),
+                          }
+                        : undefined,
+                ),
+            );
+            // Skills are in sandbox, but model gets one host tool for loading them
+            Object.assign(hostTools, skillTools(skills, guestTools.tools));
+            writer.event('sandbox_ready');
         }
 
         context = await loadContext(userId, spaceId, doc, node, model, {
@@ -355,7 +314,7 @@ export async function generateFragments(
             persona,
             context,
         );
-        newEvent('context_ready'); // We have context as list of AI SDK messages
+        writer.event('context_ready'); // We have context as list of AI SDK messages
 
         // Wrap with cache middleware for supported providers to reduce
         // input token costs during multi-step tool use
@@ -375,7 +334,7 @@ export async function generateFragments(
             wrapStream: async ({ doStream }) => {
                 const result = await doStream();
                 if (!streamStarted) {
-                    newEvent('stream_start'); // We're connected to LLM provider!
+                    writer.event('stream_start'); // We're connected to LLM provider!
                     streamStarted = true;
                 }
                 return result;
@@ -476,11 +435,11 @@ export async function generateFragments(
                     fragments[fragments.length - 1]?.data.type !== 'toolResult'
                 ) {
                     // However, allow putting multiple tool results into one result message
-                    fragments.push(newFragment({ type: 'turn_end' }));
+                    fragments.push(writer.fragment({ type: 'turn_end' }));
                 }
             }
             fragments.push(
-                newFragment({
+                writer.fragment({
                     type: 'toolResult',
                     callId,
                     toolName,
@@ -509,7 +468,7 @@ export async function generateFragments(
                         fragments.pop();
                     } else {
                         // Normal reasoning start
-                        current = newFragment({
+                        current = writer.fragment({
                             type: 'thinking',
                             text: new Y.Text(),
                             providerOptions: undefined,
@@ -520,7 +479,7 @@ export async function generateFragments(
                 }
                 case 'reasoning-delta':
                     if (!firstTokenReceived) {
-                        newEvent('first_token'); // LLM is generating something!
+                        writer.event('first_token'); // LLM is generating something!
                         firstTokenReceived = true;
                     }
                     if (current?.data.type === 'thinking') {
@@ -548,7 +507,7 @@ export async function generateFragments(
                         endBlock();
                     }
                     currentBlockCitations = []; // Reset for new text block
-                    current = newFragment({
+                    current = writer.fragment({
                         type: 'text',
                         text: new Y.Text(),
                     });
@@ -556,7 +515,7 @@ export async function generateFragments(
                     break;
                 case 'text-delta':
                     if (!firstTokenReceived) {
-                        newEvent('first_token'); // LLM is generating something!
+                        writer.event('first_token'); // LLM is generating something!
                         firstTokenReceived = true;
                     }
                     if (current?.data.type === 'text') {
@@ -582,11 +541,11 @@ export async function generateFragments(
                 case 'tool-call':
                     // Unlikely but not impossible that model immediately produces a tool call
                     if (!firstTokenReceived) {
-                        newEvent('first_token'); // LLM is generating something!
+                        writer.event('first_token'); // LLM is generating something!
                         firstTokenReceived = true;
                     }
                     fragments.push(
-                        newFragment({
+                        writer.fragment({
                             type: 'toolCall',
                             callId: part.toolCallId,
                             toolName: part.toolName,
@@ -641,7 +600,7 @@ export async function generateFragments(
                     // After LLM message has finished streaming, AI SDK produces this to mark a message boundary
                     // We'll need to keep track of this to avoid FUN context issues in multi-turn conversation
                     fragments.push(
-                        newFragment({
+                        writer.fragment({
                             type: 'turn_end',
                         }),
                     );
@@ -662,7 +621,7 @@ export async function generateFragments(
                     break;
                 }
                 case 'error':
-                    newFragment({
+                    writer.fragment({
                         type: 'error',
                         kind: 'internal',
                         message:
@@ -675,7 +634,7 @@ export async function generateFragments(
                     break;
             }
         }
-        newEvent('stream_end'); // And we have all the content. Ostensibly. Unfortunately...
+        writer.event('stream_end'); // And we have all the content. Ostensibly. Unfortunately...
 
         // Capture token usage if the provider reported it
         try {
@@ -711,24 +670,6 @@ export async function generateFragments(
                     break;
             }
         }
-
-        /**
-         * Insert a fragment immediately after another fragment.
-         */
-        const insertAfter = (
-            data: Row<typeof FragmentTable>['data'],
-            after: Row<typeof FragmentTable>,
-        ) => {
-            const key = crypto.randomUUID();
-            upsert(doc, FragmentTable, {
-                key,
-                node: node.key,
-                role,
-                offset: after.offset + 1,
-                createdAt: Date.now(),
-                data,
-            });
-        };
 
         // Walk response messages: match existing fragments and backfill data to them
         // If we're missing tool responses, assume they're server-side tools and
@@ -777,7 +718,7 @@ export async function generateFragments(
                         // Result is missing entirely, uh oh
                         const callFrag = toolCalls.get(part.toolCallId);
                         if (callFrag) {
-                            insertAfter(
+                            writer.fragment(
                                 {
                                     type: 'toolResult',
                                     callId: part.toolCallId,
@@ -798,7 +739,7 @@ export async function generateFragments(
         }
     } catch (e) {
         errored = true;
-        newFragment({
+        writer.fragment({
             type: 'error',
             kind: 'internal',
             message:
@@ -809,11 +750,9 @@ export async function generateFragments(
 
     guestToolAbort.abort();
 
-    // Mark LLM node as completed and track token statistics
-    // Sandbox is saved after this; user shouldn't need to wait for it
+    // Track token statistics
     update(doc, NodeTable, {
         key: node.key,
-        completed: true,
         inputTokens,
         cachedInputTokens,
         outputTokens,
@@ -822,6 +761,7 @@ export async function generateFragments(
     });
 
     if (signal?.aborted) {
+        update(doc, NodeTable, { key: node.key, completed: true });
         // Nobody is going to continue from this
         await sandbox
             ?.destroy()
@@ -829,15 +769,11 @@ export async function generateFragments(
         return;
     }
 
-    // Checkpoint sandbox if we ran one, while the rest is done
-    let saved: Promise<void> | undefined;
-    if (sandbox) {
-        const pendingKey = pendingCheckpointKey(userId, spaceId, node.key);
-        saved = saveSandbox(sandbox).finally(() =>
-            PENDING_CHECKPOINTS.delete(pendingKey),
-        );
-        PENDING_CHECKPOINTS.set(pendingKey, saved);
-    }
+    // Checkpoint sandbox if we ran one
+    // Mark completed only after this! Otherwise, user might reply while sandbox is still to be written
+    const saved = (
+        activeSandbox ? saveSandbox(activeSandbox) : Promise.resolve()
+    ).finally(() => update(doc, NodeTable, { key: node.key, completed: true }));
     try {
         await finishNode(
             userId,
@@ -851,7 +787,7 @@ export async function generateFragments(
             minPrivacy,
         );
     } finally {
-        // Document must stay open until checkpoint id is stored
+        // Document must stay open until node is completed
         await saved;
     }
 }

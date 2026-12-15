@@ -6,7 +6,7 @@ import { useSpace, useSpaceDoc } from '@/context/space';
 import { useOptionalUser } from '@/context/user';
 import { useAutoExpandingTextarea } from '@/hooks/useAutoExpandingTextarea';
 import { useAvailablePersonas } from '@/hooks/useAvailablePersonas';
-import { ChoiceTable, type NodeTable } from '@/tables/node';
+import { ChoiceTable, NodeTable } from '@/tables/node';
 import { UserSettingsTable } from '@/tables/user';
 import { normalizeMediaType } from '@/utils/media-type';
 import { type FileAttachment, useSendMessage } from '../hooks/useSendMessage';
@@ -36,13 +36,17 @@ interface PendingFile {
 }
 
 export function MessageInput({
-    node,
+    node: nodeSnapshot,
     selectNode,
 }: {
     node: Row<typeof NodeTable> | null;
     selectNode: (id: string | null) => void;
 }) {
     const doc = useSpaceDoc();
+    // Caller's row may not update when its content changes (e.g. completed)
+    // Hooks can't be conditional, so watch an empty key when there's no node
+    const liveNode = useRow(doc, NodeTable, nodeSnapshot?.key ?? '', 'content');
+    const node = nodeSnapshot ? (liveNode ?? nodeSnapshot) : null;
     const { spaceId, provider, readOnly } = useSpace();
     const [inputText, setInputText] = useState('');
     const [pendingFiles, setPendingFiles] = useState<PendingFile[]>([]);
@@ -185,6 +189,7 @@ export function MessageInput({
             selectNode(choice.takesTo);
         } else {
             const nodeId = sendReply(choice.value);
+            if (!nodeId) return;
             update(doc, ChoiceTable, {
                 key: choice.key,
                 takesTo: nodeId,
@@ -208,8 +213,11 @@ export function MessageInput({
     };
 
     const hasContent = inputText.trim() || pendingFiles.length > 0;
+    // Node may have finished writing, but not yet saved its sandbox
+    const parentCompleted = node?.completed ?? true;
     const canSend =
         hasContent &&
+        parentCompleted &&
         enabledPersonas.length > 0 &&
         !pendingFiles.some((f) => f.uploading) &&
         provider !== null;
@@ -253,6 +261,7 @@ export function MessageInput({
                     <ChoiceButtons
                         choices={choices}
                         selectChoice={selectChoice}
+                        disabled={!parentCompleted}
                     />
                 )}
 
@@ -363,9 +372,11 @@ export function MessageInput({
 function ChoiceButtons({
     choices,
     selectChoice,
+    disabled,
 }: {
     choices: Row<typeof ChoiceTable>[];
     selectChoice: (choice: Row<typeof ChoiceTable>) => void;
+    disabled: boolean;
 }) {
     return (
         <div className="mb-3 space-y-1">
@@ -376,7 +387,9 @@ function ChoiceButtons({
                         key={choice.key}
                         type="button"
                         onClick={() => selectChoice(choice)}
-                        className={`w-full text-left px-3 py-1.5 text-sm rounded-lg transition-colors flex items-center overflow-hidden ${
+                        // Visited choices only navigate, so they still work
+                        disabled={disabled && !isTaken}
+                        className={`w-full text-left px-3 py-1.5 text-sm rounded-lg transition-colors flex items-center overflow-hidden disabled:opacity-50 disabled:cursor-not-allowed ${
                             isTaken
                                 ? 'bg-gray-100 text-gray-500 hover:bg-gray-200'
                                 : 'bg-blue-50 text-blue-700 hover:bg-blue-100'

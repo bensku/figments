@@ -1,5 +1,6 @@
 import { requireUser } from '@/auth/hook';
 import { CONFIG } from '@/config';
+import type { SandboxInfo } from '@/context/instance';
 import { modelFeatures } from '@/llm/feature';
 import { MODELS } from '@/llm/model';
 import { modelRegion } from '@/llm/region';
@@ -45,6 +46,16 @@ export const instanceRoutes = router({
                     description,
                     allowedTools,
                 }),
+            ),
+        );
+    },
+
+    '/api/instance/sandboxes': async (req) => {
+        await requireUser(req);
+        // Options are not exposed, since they may contain e.g. host paths
+        return Response.json(
+            CONFIG.sandboxes.map(
+                ({ id, displayName }): SandboxInfo => ({ id, displayName }),
             ),
         );
     },

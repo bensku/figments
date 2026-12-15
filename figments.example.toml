@@ -187,3 +187,8 @@ features = [
     { feature = "webSearch", value = true },
     { feature = "webFetch", value = true }
 ]
+
+[[sandboxes]]
+id = "local"
+displayName = "Local VM"
+type = "microvm"
