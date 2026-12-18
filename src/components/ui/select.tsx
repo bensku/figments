@@ -24,8 +24,8 @@ export function Select({
 }: SelectProps) {
     const sizeClasses =
         size === 'sm'
-            ? 'px-2 py-1 text-xs rounded'
-            : 'px-3 py-2 text-sm rounded-lg';
+            ? 'px-2 py-1 text-xs rounded-md'
+            : 'px-2.5 py-1.5 text-sm rounded-md';
 
     return (
         <select
@@ -36,8 +36,8 @@ export function Select({
             className={`
                 w-full ${sizeClasses} border border-gray-300
                 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500
-                bg-white transition-colors
-                ${disabled ? 'bg-gray-100 text-gray-500 cursor-not-allowed' : ''}
+                transition-colors
+                ${disabled ? 'bg-gray-100 text-gray-500 cursor-not-allowed' : 'bg-white'}
             `}
         >
             {!value && (

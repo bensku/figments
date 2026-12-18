@@ -1,5 +1,6 @@
 import { any } from '@bensku/y-query';
 import { useQuery } from '@bensku/y-query-react';
+import { Plus } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type * as Y from 'yjs';
 import { Tabs } from '@/components/ui/tabs';
@@ -7,12 +8,12 @@ import type { Model } from '@/context/instance';
 import type { ToolMeta } from '@/llm/tool/types';
 import { type Persona, PersonaTable } from '@/tables/persona';
 import { deepEqual } from '@/utils/equal';
+import { SPACING } from '../styles';
+import { Button, PaneHeader } from '../ui';
 import { PersonaForm } from './editor-form';
-import { EditorHeader } from './editor-header';
 import { usePersonaActions } from './hooks';
 import type { PersonaSource } from './persona-card';
 import { PersonaList } from './persona-list';
-import { SPACING } from './styles';
 
 type ViewType = 'space' | 'user';
 type EditorState =
@@ -229,7 +230,7 @@ export function PersonaEditor({
             case 'view':
                 return (
                     <div className="flex flex-col h-full w-full">
-                        <EditorHeader
+                        <PaneHeader
                             title={`View ${typeLabel}`}
                             onBack={handleCancel}
                         />
@@ -248,7 +249,7 @@ export function PersonaEditor({
             case 'create':
                 return (
                     <div className="flex flex-col h-full w-full">
-                        <EditorHeader
+                        <PaneHeader
                             title={
                                 editorState.persona
                                     ? `Copy ${typeLabel} to Space`
@@ -273,7 +274,7 @@ export function PersonaEditor({
             case 'edit':
                 return (
                     <div className="flex flex-col h-full w-full">
-                        <EditorHeader
+                        <PaneHeader
                             title={`Edit ${typeLabel}`}
                             onBack={handleCancel}
                         />
@@ -302,26 +303,10 @@ export function PersonaEditor({
                                 activeTab={activeView}
                                 onTabChange={handleTabChange}
                             />
-                            <button
-                                type="button"
-                                onClick={handleCreate}
-                                className="px-3 py-1.5 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition-colors flex items-center gap-1"
-                            >
-                                <svg
-                                    width="16"
-                                    height="16"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="2"
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    aria-hidden="true"
-                                >
-                                    <path d="M12 5v14M5 12h14" />
-                                </svg>
+                            <Button variant="primary" onClick={handleCreate}>
+                                <Plus className="w-4 h-4" aria-hidden="true" />
                                 New
-                            </button>
+                            </Button>
                         </div>
                         <div className="flex-1 overflow-y-auto overflow-x-hidden">
                             <PersonaList

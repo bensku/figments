@@ -7,12 +7,21 @@ import { useAutoFocus } from '@/hooks/useAutoFocus';
 import type { ToolMeta } from '@/llm/tool/types';
 import type { Persona } from '@/tables/persona';
 import { cn } from '@/utils/cn';
+import { INPUT_WIDTHS, inputClass } from '../styles';
+import {
+    Button,
+    CheckboxField,
+    Field,
+    InlineField,
+    PaneContent,
+    PaneFooter,
+    SettingsSection,
+} from '../ui';
 import { AgentList } from './agent-list';
 import { CollapsibleTextarea } from './collapsible-textarea';
 import { FeatureList } from './feature-list';
 import { ModelPicker } from './model-picker';
 import { DEFAULT_SKILLS, isSkillDiscoverable, SkillList } from './skill-list';
-import { SPACING } from './styles';
 import { ToolList } from './tool-list';
 
 type FormMode = 'view' | 'edit' | 'create';
@@ -152,6 +161,42 @@ export function PersonaForm({
             : []),
     ];
 
+    // Sandbox is shown among features, though it is configured separately
+    const showSandbox =
+        instanceSandboxes.length > 0 ||
+        !!sandbox ||
+        (needsSandbox && !!instance);
+    const sandboxDescription = (): {
+        description: string | null;
+        descriptionTone?: 'warning';
+    } => {
+        if (sandboxMissing) {
+            return {
+                description:
+                    'This sandbox no longer exists, please choose another one!',
+                descriptionTone: 'warning',
+            };
+        }
+        if (needsSandbox && !sandbox && instance) {
+            return {
+                description:
+                    'Skill and tool usage requires a sandbox to be enabled.',
+                descriptionTone: 'warning',
+            };
+        }
+        if (!sandbox) {
+            return {
+                description:
+                    "The model can't run code or use skills and tools.",
+            };
+        }
+        return {
+            description:
+                instanceSandboxes.find((s) => s.id === sandbox)?.description ??
+                'The model can run code in this sandbox to use skills and tools.',
+        };
+    };
+
     const updateFeature = (
         featureId: string,
         value: boolean | number | string,
@@ -284,62 +329,53 @@ export function PersonaForm({
 
     return (
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
-            <div className="flex-1 overflow-y-auto overflow-x-hidden p-4 space-y-3">
-                {/* Basic info section */}
-                <div className="grid grid-cols-2 gap-3">
-                    <div>
-                        <label
-                            htmlFor="title"
-                            className="block text-xs font-medium text-gray-700 mb-1"
-                        >
-                            Title
-                        </label>
-                        <input
-                            ref={titleInputRef}
-                            id="title"
-                            type="text"
-                            value={title}
-                            onChange={(e) => setTitle(e.target.value)}
-                            disabled={isReadOnly}
-                            placeholder="Enter preset title"
-                            className={cn(
-                                'w-full px-2.5 py-1.5 text-sm border border-gray-300 rounded-md',
-                                'focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500',
-                                isReadOnly && 'bg-gray-100 text-gray-500',
-                            )}
-                            required
-                        />
+            <PaneContent>
+                <SettingsSection>
+                    <div className="grid grid-cols-2 gap-3">
+                        <Field label="Title" htmlFor="title">
+                            <input
+                                ref={titleInputRef}
+                                id="title"
+                                type="text"
+                                value={title}
+                                onChange={(e) => setTitle(e.target.value)}
+                                disabled={isReadOnly}
+                                placeholder="Enter preset title"
+                                className={cn(
+                                    'w-full',
+                                    inputClass('md', isReadOnly),
+                                )}
+                                required
+                            />
+                        </Field>
+                        <Field label="Model" htmlFor="model">
+                            <ModelPicker
+                                id="model"
+                                models={models}
+                                value={model}
+                                onChange={setModel}
+                                disabled={isReadOnly}
+                            />
+                        </Field>
                     </div>
-
-                    <div>
-                        <label
-                            htmlFor="model"
-                            className="block text-xs font-medium text-gray-700 mb-1"
-                        >
-                            Model
-                        </label>
-                        <ModelPicker
-                            id="model"
-                            models={models}
-                            value={model}
-                            onChange={setModel}
+                    {showImportByDefault && (
+                        <CheckboxField
+                            id="importByDefault"
+                            label="Auto-sync to new spaces"
+                            checked={importByDefault}
+                            onChange={setImportByDefault}
                             disabled={isReadOnly}
                         />
-                    </div>
-                </div>
+                    )}
+                </SettingsSection>
 
-                {/* Agent config section (agent personas only) */}
                 {personaType === 'agent' && (
-                    <div
-                        className={`${SPACING.SECTION_GAP} pt-2 border-t border-gray-100`}
-                    >
-                        <div>
-                            <label
-                                htmlFor="agentDescription"
-                                className="block text-xs font-medium text-gray-700 mb-1"
-                            >
-                                Description
-                            </label>
+                    <SettingsSection>
+                        <Field
+                            label="Description"
+                            htmlFor="agentDescription"
+                            description="Shown to models that call this agent"
+                        >
                             <textarea
                                 ref={agentDescriptionRef}
                                 id="agentDescription"
@@ -352,24 +388,13 @@ export function PersonaForm({
                                 placeholder="Describe the agent's purpose and when to use it"
                                 rows={2}
                                 className={cn(
-                                    'w-full px-2.5 py-1.5 text-sm border border-gray-300 rounded-md',
-                                    'focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500',
-                                    'resize-none overflow-hidden placeholder:text-gray-400',
-                                    isReadOnly && 'bg-gray-100 text-gray-500',
+                                    'w-full resize-none overflow-hidden',
+                                    inputClass('md', isReadOnly),
                                 )}
                                 required
                             />
-                            <p className="text-xs text-gray-500 mt-1">
-                                Shown to models that call this agent
-                            </p>
-                        </div>
-                        <div>
-                            <label
-                                htmlFor="agentLoopType"
-                                className="block text-xs font-medium text-gray-700 mb-1"
-                            >
-                                Loop Type
-                            </label>
+                        </Field>
+                        <Field label="Loop Type" htmlFor="agentLoopType">
                             <Select
                                 id="agentLoopType"
                                 options={[
@@ -384,142 +409,102 @@ export function PersonaForm({
                                 }
                                 disabled={isReadOnly}
                             />
-                        </div>
-                    </div>
+                        </Field>
+                    </SettingsSection>
                 )}
 
-                {/* Prompts section */}
-                <div className={`${SPACING.SECTION_GAP} pt-2`}>
-                    <CollapsibleTextarea
-                        id="systemPrompt"
-                        label="System Prompt"
-                        value={systemPrompt}
-                        onChange={setSystemPrompt}
-                        onAdjustHeight={adjustSystemPromptHeight}
-                        isExpanded={showSystemPrompt}
-                        onExpand={() => setShowSystemPrompt(true)}
-                        onCollapse={() => {
-                            setSystemPrompt('');
-                            setShowSystemPrompt(false);
-                        }}
-                        disabled={isReadOnly}
-                        placeholder="Enter system prompt"
-                        textareaRef={systemPromptRef}
-                    />
-
-                    <CollapsibleTextarea
-                        id="promptSuffix"
-                        label="Prompt Suffix"
-                        value={promptSuffix}
-                        onChange={setPromptSuffix}
-                        onAdjustHeight={adjustPromptSuffixHeight}
-                        isExpanded={showPromptSuffix}
-                        onExpand={() => setShowPromptSuffix(true)}
-                        onCollapse={() => {
-                            setPromptSuffix('');
-                            setShowPromptSuffix(false);
-                        }}
-                        disabled={isReadOnly}
-                        placeholder="Appended to message"
-                        textareaRef={promptSuffixRef}
-                    />
-                </div>
-
-                {showImportByDefault && (
-                    <div className="flex items-center gap-2 pt-2">
-                        <input
-                            id="importByDefault"
-                            type="checkbox"
-                            checked={importByDefault}
-                            onChange={(e) =>
-                                setImportByDefault(e.target.checked)
-                            }
+                {(!isReadOnly || systemPrompt || promptSuffix) && (
+                    <SettingsSection>
+                        <CollapsibleTextarea
+                            id="systemPrompt"
+                            label="System Prompt"
+                            value={systemPrompt}
+                            onChange={setSystemPrompt}
+                            onAdjustHeight={adjustSystemPromptHeight}
+                            isExpanded={showSystemPrompt}
+                            onExpand={() => setShowSystemPrompt(true)}
+                            onCollapse={() => {
+                                setSystemPrompt('');
+                                setShowSystemPrompt(false);
+                            }}
                             disabled={isReadOnly}
-                            className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                            placeholder="Enter system prompt"
+                            textareaRef={systemPromptRef}
                         />
-                        <label
-                            htmlFor="importByDefault"
-                            className="text-xs text-gray-700"
-                        >
-                            Auto-sync to new spaces
-                        </label>
-                    </div>
-                )}
 
-                {availableFeatures.length > 0 && (
-                    <div className="pt-2 border-t border-gray-100">
-                        <span className="block text-xs font-medium text-gray-700 mb-2">
-                            Features
-                        </span>
-                        <FeatureList
-                            features={availableFeatures}
-                            values={features}
-                            onUpdate={updateFeature}
-                            onRemove={removeFeature}
-                            isReadOnly={isReadOnly}
-                        />
-                    </div>
-                )}
-
-                {(instanceSandboxes.length > 0 || sandbox) && (
-                    <div className="pt-2 border-t border-gray-100">
-                        <label
-                            htmlFor="sandbox"
-                            className="block text-xs font-medium text-gray-700 mb-1"
-                        >
-                            Sandbox
-                        </label>
-                        <Select
-                            id="sandbox"
-                            size="sm"
-                            options={sandboxOptions}
-                            value={sandbox ?? NO_SANDBOX}
-                            onChange={(v) =>
-                                setSandbox(v === NO_SANDBOX ? undefined : v)
-                            }
+                        <CollapsibleTextarea
+                            id="promptSuffix"
+                            label="Prompt Suffix"
+                            value={promptSuffix}
+                            onChange={setPromptSuffix}
+                            onAdjustHeight={adjustPromptSuffixHeight}
+                            isExpanded={showPromptSuffix}
+                            onExpand={() => setShowPromptSuffix(true)}
+                            onCollapse={() => {
+                                setPromptSuffix('');
+                                setShowPromptSuffix(false);
+                            }}
                             disabled={isReadOnly}
+                            placeholder="Appended to message"
+                            textareaRef={promptSuffixRef}
                         />
-                        <p className="text-xs text-gray-500 mt-1">
-                            {sandbox
-                                ? 'The model runs code in the sandbox to use its skills and tools. Instructions will be added to its system prompt.'
-                                : 'Without a sandbox, the model cannot use skills or tools.'}
-                        </p>
-                        {sandboxMissing && (
-                            <p className="text-xs text-amber-700 mt-1">
-                                This sandbox no longer exists. Choose another
-                                one or the model cannot reply.
-                            </p>
+                    </SettingsSection>
+                )}
+
+                {(availableFeatures.length > 0 || showSandbox) && (
+                    <SettingsSection title="Features">
+                        {availableFeatures.length > 0 && (
+                            <FeatureList
+                                features={availableFeatures}
+                                values={features}
+                                onUpdate={updateFeature}
+                                onRemove={removeFeature}
+                                isReadOnly={isReadOnly}
+                            />
                         )}
-                    </div>
-                )}
-
-                {needsSandbox && !sandbox && instance && (
-                    <p className="pt-2 border-t border-gray-100 text-xs text-amber-700">
-                        {instanceSandboxes.length > 0
-                            ? 'Skills and tools need a sandbox. Choose one above, or the model cannot reply.'
-                            : 'Skills and tools need a sandbox, but none are available. Turn them off, or the model cannot reply.'}
-                    </p>
+                        {showSandbox && (
+                            <InlineField
+                                label="Sandbox"
+                                htmlFor="sandbox"
+                                {...sandboxDescription()}
+                            >
+                                <div className={INPUT_WIDTHS.SELECT}>
+                                    <Select
+                                        id="sandbox"
+                                        size="sm"
+                                        options={sandboxOptions}
+                                        value={sandbox ?? NO_SANDBOX}
+                                        onChange={(v) =>
+                                            setSandbox(
+                                                v === NO_SANDBOX
+                                                    ? undefined
+                                                    : v,
+                                            )
+                                        }
+                                        disabled={
+                                            isReadOnly ||
+                                            sandboxOptions.length < 2
+                                        }
+                                    />
+                                </div>
+                            </InlineField>
+                        )}
+                    </SettingsSection>
                 )}
 
                 {instanceSkills.length > 0 && (
-                    <div className="pt-2 border-t border-gray-100">
-                        <span className="block text-xs font-medium text-gray-700 mb-2">
-                            Skills
-                        </span>
+                    <SettingsSection title="Skills">
                         <SkillList
                             skills={instanceSkills}
                             value={skills}
                             onChange={setSkills}
                             isReadOnly={isReadOnly}
                         />
-                    </div>
+                    </SettingsSection>
                 )}
 
                 {tools.length > 0 && (
-                    <div className="pt-2 border-t border-gray-100">
-                        <span className="block text-xs font-medium text-gray-700 mb-2">
-                            Tools
-                        </span>
+                    <SettingsSection title="Tools">
                         <ToolList
                             tools={tools}
                             values={enabledTools}
@@ -530,73 +515,54 @@ export function PersonaForm({
                             onResetOption={resetToolOption}
                             isReadOnly={isReadOnly}
                         />
-                    </div>
+                    </SettingsSection>
                 )}
 
                 {personaType === 'preset' && (
-                    <div className="pt-2 border-t border-gray-100">
-                        <span className="block text-xs font-medium text-gray-700 mb-2">
-                            Agents
-                        </span>
+                    <SettingsSection title="Agents">
                         <AgentList
                             availableAgents={availableAgents}
                             selectedAgents={agents}
                             onToggle={toggleAgent}
                             isReadOnly={isReadOnly}
                         />
-                    </div>
+                    </SettingsSection>
                 )}
 
-                <div className="pt-2 border-t border-gray-100">
-                    <label
-                        htmlFor="maxToolCalls"
-                        className="block text-xs font-medium text-gray-700 mb-1"
-                    >
-                        Max Tool Calls
-                    </label>
-                    <input
-                        id="maxToolCalls"
-                        type="number"
-                        min={1}
-                        value={maxToolCalls}
-                        onChange={(e) =>
-                            setMaxToolCalls(
-                                Math.max(
-                                    1,
-                                    Number.parseInt(e.target.value, 10) || 1,
-                                ),
-                            )
-                        }
-                        disabled={isReadOnly}
-                        className={cn(
-                            'w-20 px-2.5 py-1.5 text-sm border border-gray-300 rounded-md',
-                            'focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500',
-                            isReadOnly && 'bg-gray-100 text-gray-500',
-                        )}
-                    />
-                </div>
-            </div>
+                <SettingsSection>
+                    <Field label="Max Tool Calls" htmlFor="maxToolCalls">
+                        <input
+                            id="maxToolCalls"
+                            type="number"
+                            min={1}
+                            value={maxToolCalls}
+                            onChange={(e) =>
+                                setMaxToolCalls(
+                                    Math.max(
+                                        1,
+                                        Number.parseInt(e.target.value, 10) ||
+                                            1,
+                                    ),
+                                )
+                            }
+                            disabled={isReadOnly}
+                            className={cn(
+                                'block',
+                                INPUT_WIDTHS.NUMBER,
+                                inputClass('md', isReadOnly),
+                            )}
+                        />
+                    </Field>
+                </SettingsSection>
+            </PaneContent>
 
             {!isReadOnly && (
-                <div
-                    className={`flex justify-end gap-2 ${SPACING.FOOTER} border-t border-gray-200 bg-white`}
-                >
-                    {onCancel && (
-                        <button
-                            type="button"
-                            onClick={onCancel}
-                            className="px-3 py-1.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 transition-colors"
-                        >
-                            Cancel
-                        </button>
-                    )}
-                    <button
-                        type="submit"
-                        className="px-3 py-1.5 text-sm font-medium text-white bg-blue-600 rounded-md hover:bg-blue-700 transition-colors"
-                    >
+                <PaneFooter>
+                    {onCancel && <Button onClick={onCancel}>Cancel</Button>}
+                    <Button type="submit" variant="primary">
                         {mode === 'create' ? 'Create' : 'Save'}
-                    </button>
-                </div>
+                    </Button>
+                </PaneFooter>
             )}
         </form>
     );

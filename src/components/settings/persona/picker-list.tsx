@@ -1,6 +1,7 @@
 import { ChevronRight, Search } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { cn } from '@/utils/cn';
+import { CHECKBOX_CLASS, INPUT_BASE } from '../styles';
 
 export interface PickerItem {
     id: string;
@@ -44,9 +45,6 @@ interface PickerListProps {
      */
     noun: string;
 }
-
-const CHECKBOX_CLASS =
-    'w-3.5 h-3.5 shrink-0 text-blue-600 border-gray-300 rounded focus:ring-blue-500';
 
 /**
  * Compact list of things that can be selected. Each item takes one line until
@@ -103,7 +101,10 @@ export function PickerList({
                         onChange={(e) => setQuery(e.target.value)}
                         placeholder={`Search ${items.length} ${noun}...`}
                         aria-label={`Search ${noun}`}
-                        className="w-full pl-7 pr-2 py-1 text-xs border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                        className={cn(
+                            'w-full pl-7 pr-2 py-1 text-xs bg-white',
+                            INPUT_BASE,
+                        )}
                     />
                 </div>
                 <button
@@ -111,7 +112,7 @@ export function PickerList({
                     aria-pressed={selectedOnly}
                     onClick={() => setSelectedOnly(!selectedOnly)}
                     className={cn(
-                        'px-2 py-1 text-xs rounded border whitespace-nowrap',
+                        'px-2 py-1 text-xs rounded-md border whitespace-nowrap',
                         selectedOnly
                             ? 'bg-blue-50 border-blue-300 text-blue-700'
                             : 'border-gray-300 text-gray-600 hover:bg-gray-50',
@@ -121,7 +122,7 @@ export function PickerList({
                 </button>
             </div>
 
-            <div className="border border-gray-200 rounded divide-y divide-gray-100 max-h-72 overflow-y-auto">
+            <div className="border border-gray-200 rounded-md divide-y divide-gray-100 max-h-72 overflow-y-auto">
                 {visible.length === 0 && (
                     <p className="px-2 py-3 text-xs text-gray-400 text-center">
                         {selectedOnly && !needle
@@ -134,7 +135,9 @@ export function PickerList({
                     const inputId = `${id}-${item.id}`;
                     return (
                         <div key={item.id} className="px-2 py-1.5">
-                            <div className="flex items-center gap-2 min-w-0">
+                            {/* Baseline alignment, since name and description
+                                use fonts with different metrics */}
+                            <div className="flex items-baseline gap-2 min-w-0">
                                 <input
                                     id={inputId}
                                     type="checkbox"
@@ -149,7 +152,10 @@ export function PickerList({
                                         }
                                     }}
                                     disabled={isReadOnly}
-                                    className={CHECKBOX_CLASS}
+                                    className={cn(
+                                        CHECKBOX_CLASS,
+                                        'self-center',
+                                    )}
                                 />
                                 <label
                                     htmlFor={inputId}

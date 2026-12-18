@@ -1,5 +1,7 @@
 import type { RefObject } from 'react';
 import { cn } from '@/utils/cn';
+import { inputClass } from '../styles';
+import { Field, TextButton } from '../ui';
 
 interface CollapsibleTextareaProps {
     id: string;
@@ -33,13 +35,9 @@ export function CollapsibleTextarea({
     // Show "+ Add" button when collapsed (for editable fields)
     if (!isExpanded && !disabled) {
         return (
-            <button
-                type="button"
-                onClick={onExpand}
-                className="block text-xs text-blue-600 hover:text-blue-700 font-medium"
-            >
+            <TextButton tone="blue" onClick={onExpand}>
                 + Add {label}
-            </button>
+            </TextButton>
         );
     }
 
@@ -49,24 +47,16 @@ export function CollapsibleTextarea({
     }
 
     return (
-        <div>
-            <div className="flex items-center justify-between mb-1">
-                <label
-                    htmlFor={id}
-                    className="block text-xs font-medium text-gray-700"
-                >
-                    {label}
-                </label>
-                {!disabled && (
-                    <button
-                        type="button"
-                        onClick={onCollapse}
-                        className="text-xs text-gray-500 hover:text-gray-700"
-                    >
-                        Remove
-                    </button>
-                )}
-            </div>
+        <Field
+            label={label}
+            htmlFor={id}
+            description={description}
+            action={
+                !disabled && (
+                    <TextButton onClick={onCollapse}>Remove</TextButton>
+                )
+            }
+        >
             <textarea
                 ref={textareaRef}
                 id={id}
@@ -79,15 +69,10 @@ export function CollapsibleTextarea({
                 placeholder={placeholder}
                 rows={2}
                 className={cn(
-                    'w-full px-2.5 py-1.5 text-sm border border-gray-300 rounded-md',
-                    'focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500',
-                    'resize-none overflow-hidden placeholder:text-gray-400',
-                    disabled && 'bg-gray-100 text-gray-500',
+                    'block w-full resize-none overflow-hidden',
+                    inputClass('md', disabled),
                 )}
             />
-            {description && (
-                <p className="text-xs text-gray-500 mt-1">{description}</p>
-            )}
-        </div>
+        </Field>
     );
 }

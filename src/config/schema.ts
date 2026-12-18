@@ -385,6 +385,12 @@ export const SandboxConfig = z.object({
     displayName: z.string(),
 
     /**
+     * Description of sandbox, shown to users when they pick a sandbox for
+     * a persona. For example, what software it has.
+     */
+    description: z.optional(z.string()),
+
+    /**
      * How this sandbox has been implemented.
      */
     type: SandboxType,

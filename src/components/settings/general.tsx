@@ -1,12 +1,19 @@
 /** biome-ignore-all lint/style/noNonNullAssertion: settings are not actually nullable, since they have default values */
 import { useRow } from '@bensku/y-query-react';
-import type { ReactNode } from 'react';
 import type * as Y from 'yjs';
 import { PRIVACY_LEVELS, PrivacyBadge } from '@/components/ui/privacy-badge';
 import type { ModelPrivacy } from '@/config/schema';
 import { DEFAULT_MIN_PRIVACY } from '@/llm/privacy';
 import { UserSettingsTable, updateUserSettings } from '@/tables/user';
-import { SettingSelect, SettingToggle } from './controls';
+import {
+    CheckboxField,
+    PaneContent,
+    PaneHeader,
+    RadioField,
+    type RadioOption,
+    ResetButton,
+    SettingsSection,
+} from './ui';
 
 interface GeneralSettingsProps {
     userDoc: Y.Doc;
@@ -17,12 +24,7 @@ interface GeneralSettingsProps {
  * Training is left out, since it would only exclude models of unknown privacy.
  * Badges are same that model picker shows, for reference.
  */
-const MIN_PRIVACY_OPTIONS: {
-    value: ModelPrivacy | 'any';
-    label: string;
-    description?: string;
-    badge?: ReactNode;
-}[] = [
+const MIN_PRIVACY_OPTIONS: RadioOption<ModelPrivacy | 'any'>[] = [
     {
         value: 'any',
         label: 'No restrictions',
@@ -71,56 +73,88 @@ export function GeneralSettings({ userDoc }: GeneralSettingsProps) {
         });
     };
 
+    /**
+     * Reset button for a setting, shown when it differs from default.
+     */
+    const reset = (
+        key: 'showReplySuggestions' | 'showCodeExecution' | 'sendMessageOn',
+    ) => (
+        <ResetButton
+            visible={settings[key] !== DEFAULT_SETTINGS[key]}
+            onClick={() => updateSetting(key, undefined)}
+        />
+    );
+
     return (
-        <div className="p-6">
-            <h3 className="text-sm font-semibold text-gray-900 mb-4">
-                General
-            </h3>
-            <div className="divide-y divide-gray-100">
-                <SettingToggle
-                    label="Show Reply Suggestions"
-                    description="Display suggested replies in chat view"
-                    checked={settings.showReplySuggestions!}
-                    defaultValue={true}
-                    onChange={(v) => updateSetting('showReplySuggestions', v)}
-                />
+        <div className="flex flex-col h-full">
+            <PaneHeader title="General" />
+            <PaneContent>
+                <SettingsSection>
+                    <CheckboxField
+                        id="showReplySuggestions"
+                        label="Show Reply Suggestions"
+                        description="Display suggested replies in chat view"
+                        checked={settings.showReplySuggestions!}
+                        onChange={(v) =>
+                            updateSetting('showReplySuggestions', v)
+                        }
+                        action={reset('showReplySuggestions')}
+                    />
+                    <CheckboxField
+                        id="showCodeExecution"
+                        label="Show Code Execution"
+                        description="Display code that models run in their sandboxes; tools called by the code are always shown"
+                        checked={settings.showCodeExecution!}
+                        onChange={(v) => updateSetting('showCodeExecution', v)}
+                        action={reset('showCodeExecution')}
+                    />
+                </SettingsSection>
 
-                <SettingToggle
-                    label="Show Code Execution"
-                    description="Display code that models run in their sandboxes; tools called by the code are always shown"
-                    checked={settings.showCodeExecution!}
-                    defaultValue={false}
-                    onChange={(v) => updateSetting('showCodeExecution', v)}
-                />
+                <SettingsSection>
+                    <RadioField
+                        name="minPrivacy"
+                        label="Minimum Model Privacy"
+                        description="Your messages are never sent to models with worse privacy guarantees than this"
+                        value={settings.minPrivacy ?? DEFAULT_MIN_PRIVACY}
+                        onChange={(v) => updateSetting('minPrivacy', v)}
+                        options={MIN_PRIVACY_OPTIONS}
+                        action={
+                            <ResetButton
+                                visible={
+                                    (settings.minPrivacy ??
+                                        DEFAULT_MIN_PRIVACY) !==
+                                    DEFAULT_MIN_PRIVACY
+                                }
+                                onClick={() =>
+                                    updateSetting('minPrivacy', undefined)
+                                }
+                            />
+                        }
+                    />
+                </SettingsSection>
 
-                <SettingSelect
-                    label="Minimum Model Privacy"
-                    description="Your messages are never sent to models with worse privacy guarantees than this"
-                    value={settings.minPrivacy ?? DEFAULT_MIN_PRIVACY}
-                    defaultValue={DEFAULT_MIN_PRIVACY}
-                    onChange={(v) => updateSetting('minPrivacy', v)}
-                    options={MIN_PRIVACY_OPTIONS}
-                />
-
-                <SettingSelect
-                    label="Enter Key Behavior"
-                    value={settings.sendMessageOn!}
-                    defaultValue="ctrl+enter"
-                    onChange={(v) => updateSetting('sendMessageOn', v)}
-                    options={[
-                        {
-                            value: 'ctrl+enter',
-                            label: 'Add new line',
-                            description: 'Ctrl+Enter sends the message',
-                        },
-                        {
-                            value: 'enter',
-                            label: 'Send message',
-                            description: 'Shift+Enter adds a new line',
-                        },
-                    ]}
-                />
-            </div>
+                <SettingsSection>
+                    <RadioField
+                        name="sendMessageOn"
+                        label="Enter Key Behavior"
+                        value={settings.sendMessageOn!}
+                        onChange={(v) => updateSetting('sendMessageOn', v)}
+                        action={reset('sendMessageOn')}
+                        options={[
+                            {
+                                value: 'ctrl+enter',
+                                label: 'Add new line',
+                                description: 'Ctrl+Enter sends the message',
+                            },
+                            {
+                                value: 'enter',
+                                label: 'Send message',
+                                description: 'Shift+Enter adds a new line',
+                            },
+                        ]}
+                    />
+                </SettingsSection>
+            </PaneContent>
         </div>
     );
 }

@@ -7,10 +7,9 @@ import type {
     TextFeature,
 } from '@/llm/feature';
 import { cn } from '@/utils/cn';
+import { INPUT_WIDTHS, inputClass } from '../styles';
+import { CheckboxField, Field, InlineField, ResetButton } from '../ui';
 import { CollapsibleTextarea } from './collapsible-textarea';
-import { INPUT_WIDTHS } from './constants';
-import { ResetButton } from './reset-button';
-import { SPACING } from './styles';
 
 interface ToggleFeatureControlProps {
     feature: SimpleFeature;
@@ -34,41 +33,21 @@ export function ToggleFeatureControl({
     requiresText,
 }: ToggleFeatureControlProps) {
     return (
-        <div className={SPACING.SECTION_GAP_XS}>
-            <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-2">
-                    <input
-                        id={`feature-${feature.id}`}
-                        type="checkbox"
-                        checked={value}
-                        onChange={(e) => onChange(e.target.checked)}
-                        disabled={disabled || !available}
-                        className="w-3.5 h-3.5 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                    />
-                    <label
-                        htmlFor={`feature-${feature.id}`}
-                        className={cn(
-                            'text-xs font-medium',
-                            available ? 'text-gray-700' : 'text-gray-400',
-                        )}
-                    >
-                        {feature.title}
-                    </label>
-                </div>
+        <CheckboxField
+            id={`feature-${feature.id}`}
+            label={feature.title}
+            description={available ? feature.description : requiresText}
+            checked={value}
+            onChange={onChange}
+            disabled={disabled || !available}
+            muted={!available}
+            action={
                 <ResetButton
                     onClick={onReset}
                     visible={isCustomized && !disabled && available}
                 />
-            </div>
-            <p
-                className={cn(
-                    'text-xs',
-                    available ? 'text-gray-500' : 'text-gray-400',
-                )}
-            >
-                {available ? feature.description : requiresText}
-            </p>
-        </div>
+            }
+        />
     );
 }
 
@@ -78,26 +57,15 @@ interface DummyFeatureControlProps {
 
 export function DummyFeatureControl({ feature }: DummyFeatureControlProps) {
     return (
-        <div className="space-y-0.5">
-            <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-2">
-                    <input
-                        id={`feature-${feature.id}`}
-                        type="checkbox"
-                        checked={true}
-                        disabled={true}
-                        className="w-3.5 h-3.5 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                    />
-                    <label
-                        htmlFor={`feature-${feature.id}`}
-                        className="text-xs font-medium text-gray-500"
-                    >
-                        {feature.title}
-                    </label>
-                </div>
-            </div>
-            <p className="text-xs text-gray-400">{feature.description}</p>
-        </div>
+        <CheckboxField
+            id={`feature-${feature.id}`}
+            label={feature.title}
+            description={feature.description}
+            checked={true}
+            onChange={() => {}}
+            disabled={true}
+            muted={true}
+        />
     );
 }
 
@@ -123,47 +91,33 @@ export function RangeFeatureControl({
     requiresText,
 }: RangeFeatureControlProps) {
     return (
-        <div className={SPACING.SECTION_GAP_XS}>
-            <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2 flex-1 min-w-0">
-                    <label
-                        htmlFor={`feature-${feature.id}`}
-                        className={cn(
-                            'text-xs font-medium flex-shrink-0',
-                            available ? 'text-gray-700' : 'text-gray-400',
-                        )}
-                    >
-                        {feature.title}
-                    </label>
-                    <input
-                        id={`feature-${feature.id}`}
-                        type="number"
-                        value={value}
-                        onChange={(e) => onChange(Number(e.target.value))}
-                        min={feature.min}
-                        max={feature.max}
-                        disabled={disabled || !available}
-                        className={`${INPUT_WIDTHS.NUMBER} px-2 py-1 text-xs border border-gray-300 rounded focus:ring-blue-500 focus:border-blue-500 disabled:bg-gray-50 disabled:text-gray-500`}
-                    />
-                    <span className="text-xs text-gray-400 flex-shrink-0">
-                        ({feature.min.toLocaleString()} -{' '}
-                        {feature.max.toLocaleString()})
-                    </span>
-                </div>
+        <InlineField
+            label={feature.title}
+            htmlFor={`feature-${feature.id}`}
+            description={available ? feature.description : requiresText}
+            muted={!available}
+            hint={`(${feature.min.toLocaleString()} - ${feature.max.toLocaleString()})`}
+            action={
                 <ResetButton
                     onClick={onReset}
                     visible={isCustomized && !disabled && available}
                 />
-            </div>
-            <p
+            }
+        >
+            <input
+                id={`feature-${feature.id}`}
+                type="number"
+                value={value}
+                onChange={(e) => onChange(Number(e.target.value))}
+                min={feature.min}
+                max={feature.max}
+                disabled={disabled || !available}
                 className={cn(
-                    'text-xs',
-                    available ? 'text-gray-500' : 'text-gray-400',
+                    INPUT_WIDTHS.NUMBER,
+                    inputClass('sm', disabled || !available),
                 )}
-            >
-                {available ? feature.description : requiresText}
-            </p>
-        </div>
+            />
+        </InlineField>
     );
 }
 
@@ -189,48 +143,34 @@ export function ChoiceFeatureControl({
     requiresText,
 }: ChoiceFeatureControlProps) {
     return (
-        <div className={SPACING.SECTION_GAP_XS}>
-            <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2 flex-1 min-w-0">
-                    <label
-                        htmlFor={`${feature.id}-choice`}
-                        className={cn(
-                            'text-xs font-medium flex-shrink-0',
-                            available ? 'text-gray-700' : 'text-gray-400',
-                        )}
-                    >
-                        {feature.title}
-                    </label>
-                    <div className={INPUT_WIDTHS.SELECT}>
-                        <Select
-                            id={`${feature.id}-choice`}
-                            options={feature.choices.map(
-                                (choice: { id: string; title: string }) => ({
-                                    value: choice.id,
-                                    label: choice.title,
-                                }),
-                            )}
-                            value={value}
-                            onChange={onChange}
-                            disabled={disabled || !available}
-                            size="sm"
-                        />
-                    </div>
-                </div>
+        <InlineField
+            label={feature.title}
+            htmlFor={`${feature.id}-choice`}
+            description={available ? feature.description : requiresText}
+            muted={!available}
+            action={
                 <ResetButton
                     onClick={onReset}
                     visible={isCustomized && !disabled && available}
                 />
+            }
+        >
+            <div className={INPUT_WIDTHS.SELECT}>
+                <Select
+                    id={`${feature.id}-choice`}
+                    options={feature.choices.map(
+                        (choice: { id: string; title: string }) => ({
+                            value: choice.id,
+                            label: choice.title,
+                        }),
+                    )}
+                    value={value}
+                    onChange={onChange}
+                    disabled={disabled || !available}
+                    size="sm"
+                />
             </div>
-            <p
-                className={cn(
-                    'text-xs',
-                    available ? 'text-gray-500' : 'text-gray-400',
-                )}
-            >
-                {available ? feature.description : requiresText}
-            </p>
-        </div>
+        </InlineField>
     );
 }
 
@@ -285,36 +225,31 @@ export function TextFeatureControl({
     }
 
     // Non-collapsible text fields (single-line or multiline without expand/collapse)
+    const inactive = disabled || !available;
     return (
-        <div className={SPACING.SECTION_GAP_XS}>
-            <div className="flex items-center justify-between gap-2">
-                <label
-                    htmlFor={`feature-${feature.id}`}
-                    className={cn(
-                        'text-xs font-medium',
-                        available ? 'text-gray-700' : 'text-gray-400',
-                    )}
-                >
-                    {feature.title}
-                </label>
+        <Field
+            label={feature.title}
+            htmlFor={`feature-${feature.id}`}
+            description={available ? feature.description : requiresText}
+            muted={!available}
+            action={
                 <ResetButton
                     onClick={onReset}
                     visible={isCustomized && !disabled && available}
                 />
-            </div>
+            }
+        >
             {feature.multiline ? (
                 <textarea
                     id={`feature-${feature.id}`}
                     value={value}
                     onChange={(e) => onChange(e.target.value)}
-                    disabled={disabled || !available}
+                    disabled={inactive}
                     placeholder={feature.placeholder}
                     rows={2}
                     className={cn(
-                        'w-full px-2.5 py-1.5 text-sm border border-gray-300 rounded-md',
-                        'focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500',
-                        'resize-none overflow-hidden placeholder:text-gray-400',
-                        (disabled || !available) && 'bg-gray-100 text-gray-500',
+                        'block w-full resize-none overflow-hidden',
+                        inputClass('md', inactive),
                     )}
                 />
             ) : (
@@ -323,24 +258,11 @@ export function TextFeatureControl({
                     type="text"
                     value={value}
                     onChange={(e) => onChange(e.target.value)}
-                    disabled={disabled || !available}
+                    disabled={inactive}
                     placeholder={feature.placeholder}
-                    className={cn(
-                        'w-full px-2.5 py-1.5 text-sm border border-gray-300 rounded-md',
-                        'focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500',
-                        'placeholder:text-gray-400',
-                        (disabled || !available) && 'bg-gray-50 text-gray-500',
-                    )}
+                    className={cn('block w-full', inputClass('md', inactive))}
                 />
             )}
-            <p
-                className={cn(
-                    'text-xs',
-                    available ? 'text-gray-500' : 'text-gray-400',
-                )}
-            >
-                {available ? feature.description : requiresText}
-            </p>
-        </div>
+        </Field>
     );
 }

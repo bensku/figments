@@ -1,7 +1,7 @@
 import { Bot } from 'lucide-react';
 import type { Persona } from '@/tables/persona';
+import { SPACING } from '../styles';
 import { PersonaCard, type PersonaSource } from './persona-card';
-import { SPACING } from './styles';
 
 type ViewType = 'space' | 'user';
 

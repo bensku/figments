@@ -37,6 +37,7 @@ export interface Model {
 export interface SandboxInfo {
     id: string;
     displayName: string;
+    description?: string;
 }
 
 interface InstanceData {

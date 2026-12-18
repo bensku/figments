@@ -1,8 +1,8 @@
-import { Select } from '@/components/ui/select';
 import type { SkillsConfig } from '@/config/schema';
 import type { SkillMetadata } from '@/llm/skill/types';
+import { CHECKBOX_CLASS, SPACING } from '../styles';
+import { CheckboxField, SegmentedField } from '../ui';
 import { PickerList } from './picker-list';
-import { SPACING } from './styles';
 
 interface SkillListProps {
     /**
@@ -38,11 +38,7 @@ export function isSkillDiscoverable(
         : config.allow.includes(name) || config.autoload.includes(name);
 }
 
-const CHECKBOX_CLASS =
-    'w-3.5 h-3.5 text-blue-600 border-gray-300 rounded focus:ring-blue-500';
-
-const AUTOLOAD_HELP =
-    "Puts the skill's instructions in the system prompt. Otherwise, the model loads the skill when it needs it.";
+const AUTOLOAD_HELP = 'Load the skill by default. Beware of context bloat!';
 
 export function SkillList({
     skills,
@@ -55,21 +51,42 @@ export function SkillList({
     const withName = (names: string[], name: string) =>
         names.includes(name) ? names : [...names, name];
 
+    /**
+     * Selects or deselects a skill. Only the list of current discovery mode is
+     * changed, so a skill whose selection matches the mode's default is in
+     * neither list and follows the mode.
+     */
     const setDiscoverable = (name: string, discoverable: boolean) => {
+        const listed =
+            value.discovery === 'opt-in' ? discoverable : !discoverable;
+        const list = value.discovery === 'opt-in' ? 'allow' : 'deny';
         onChange({
             ...value,
-            // Both lists are kept up to date, so that switching discovery mode
-            // doesn't bring back skills that were turned off
-            allow: discoverable
-                ? withName(value.allow, name)
-                : without(value.allow, name),
-            deny: discoverable
-                ? without(value.deny, name)
-                : withName(value.deny, name),
+            [list]: listed
+                ? withName(value[list], name)
+                : without(value[list], name),
             // Skill that is not discoverable can't be loaded either
             autoload: discoverable
                 ? value.autoload
                 : without(value.autoload, name),
+        });
+    };
+
+    /**
+     * Changes discovery mode. This resets selection of all skills to the new
+     * mode's default.
+     */
+    const setDiscovery = (discovery: SkillsConfig['discovery']) => {
+        if (discovery === value.discovery) {
+            return;
+        }
+        onChange({
+            ...value,
+            discovery,
+            allow: [],
+            deny: [],
+            // In opt-in mode, autoloaded skills would stay discoverable
+            autoload: discovery === 'opt-in' ? [] : value.autoload,
         });
     };
 
@@ -84,36 +101,27 @@ export function SkillList({
 
     return (
         <div className={SPACING.SECTION_GAP}>
-            <div className="flex items-center gap-2">
-                <label
-                    htmlFor="skills-discovery"
-                    className="text-xs text-gray-700 flex-1"
-                >
-                    Discoverable skills
-                </label>
-                <div className="w-44">
-                    <Select
-                        id="skills-discovery"
-                        size="sm"
-                        options={[
-                            { value: 'opt-in', label: 'Only selected' },
-                            {
-                                value: 'opt-out',
-                                label: 'All, unless deselected',
-                            },
-                        ]}
-                        value={value.discovery}
-                        onChange={(discovery) =>
-                            onChange({
-                                ...value,
-                                discovery:
-                                    discovery as SkillsConfig['discovery'],
-                            })
-                        }
-                        disabled={isReadOnly}
-                    />
-                </div>
-            </div>
+            <SegmentedField
+                name="skills-discovery"
+                label="Available skills"
+                value={value.discovery}
+                onChange={setDiscovery}
+                disabled={isReadOnly}
+                options={[
+                    {
+                        value: 'opt-in',
+                        label: 'Selected',
+                        description:
+                            'The model can only use skills you select.',
+                    },
+                    {
+                        value: 'opt-out',
+                        label: 'All',
+                        description:
+                            'The model can use all skills by default. You can disable individual skills.',
+                    },
+                ]}
+            />
 
             <PickerList
                 id="skill"
@@ -178,25 +186,14 @@ export function SkillList({
                 })}
             />
 
-            <div className="flex items-center gap-2">
-                <input
-                    id="skills-enable-tools"
-                    type="checkbox"
-                    checked={value.enableTools}
-                    onChange={(e) =>
-                        onChange({ ...value, enableTools: e.target.checked })
-                    }
-                    disabled={isReadOnly}
-                    className={CHECKBOX_CLASS}
-                />
-                <label
-                    htmlFor="skills-enable-tools"
-                    className="text-xs text-gray-700"
-                    title="If off, skills only work when the tools they use are enabled below."
-                >
-                    Enable tools that discoverable skills use
-                </label>
-            </div>
+            <CheckboxField
+                id="skills-enable-tools"
+                label="Enable tools used by available skills"
+                description="Recommended. If disabled, some skills may not work right."
+                checked={value.enableTools}
+                onChange={(enableTools) => onChange({ ...value, enableTools })}
+                disabled={isReadOnly}
+            />
         </div>
     );
 }

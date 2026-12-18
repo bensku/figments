@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { FeatureConfig } from '@/config/schema';
 import type { Feature } from '@/llm/feature';
+import { SPACING } from '../styles';
 import {
     ChoiceFeatureControl,
     DummyFeatureControl,
@@ -8,7 +9,6 @@ import {
     TextFeatureControl,
     ToggleFeatureControl,
 } from './feature-controls';
-import { SPACING } from './styles';
 
 interface FeatureListProps {
     features: Feature[];

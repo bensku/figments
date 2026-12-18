@@ -55,7 +55,11 @@ export const instanceRoutes = router({
         // Options are not exposed, since they may contain e.g. host paths
         return Response.json(
             CONFIG.sandboxes.map(
-                ({ id, displayName }): SandboxInfo => ({ id, displayName }),
+                ({ id, displayName, description }): SandboxInfo => ({
+                    id,
+                    displayName,
+                    description,
+                }),
             ),
         );
     },
