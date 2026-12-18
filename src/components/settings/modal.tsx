@@ -9,6 +9,7 @@ import { useSpace } from '@/context/space';
 import { useUser } from '@/context/user';
 import type { Persona } from '@/tables/persona';
 import { cn } from '@/utils/cn';
+import { DeveloperSettings } from './developer';
 import { GeneralSettings } from './general';
 
 interface SettingsModalProps {
@@ -30,8 +31,8 @@ export function SettingsModal({
     onPersonaSaved,
 }: SettingsModalProps) {
     const defaultTab = openPersona ? 'personas' : requestedTab;
-    const { userDoc } = useUser();
-    const { spaceDoc } = useSpace();
+    const { userDoc, userProvider } = useUser();
+    const { spaceDoc, spaceId } = useSpace();
     const { data: instance, loading: instanceLoading } = useInstance();
     const [activeTab, setActiveTab] = useState<SettingsTab>(defaultTab);
     const defaultPersonaView = spaceDoc ? 'space' : 'user';
@@ -48,12 +49,17 @@ export function SettingsModal({
     }, [isOpen, defaultTab, defaultPersonaView]);
 
     const isUserReady = !instanceLoading && userDoc;
+    const showDeveloper = !!instance?.dev && !!spaceId && !!userProvider;
+    const tabs = showDeveloper
+        ? [...TABS, { id: 'developer' as const, label: 'Developer' }]
+        : TABS;
 
     return (
         <Modal isOpen={isOpen} onClose={onClose} title="Settings" size="xl">
             {isUserReady ? (
                 <div className="flex h-full">
                     <SettingsSidebar
+                        tabs={tabs}
                         activeTab={activeTab}
                         onTabChange={setActiveTab}
                     />
@@ -61,6 +67,16 @@ export function SettingsModal({
                         {activeTab === 'general' && (
                             <GeneralSettings userDoc={userDoc} />
                         )}
+                        {activeTab === 'developer' &&
+                            showDeveloper &&
+                            spaceId &&
+                            userProvider && (
+                                <DeveloperSettings
+                                    userDoc={userDoc}
+                                    userProvider={userProvider}
+                                    spaceId={spaceId}
+                                />
+                            )}
                         {(activeTab === 'personas' ||
                             activeTab === 'agents') && (
                             <div className="h-full w-full">
@@ -97,9 +113,10 @@ export function SettingsModal({
     );
 }
 
-export type SettingsTab = 'general' | 'personas' | 'agents';
+export type SettingsTab = 'general' | 'personas' | 'agents' | 'developer';
 
 interface SettingsSidebarProps {
+    tabs: Array<{ id: SettingsTab; label: string }>;
     activeTab: SettingsTab;
     onTabChange: (tab: SettingsTab) => void;
 }
@@ -110,11 +127,15 @@ const TABS: Array<{ id: SettingsTab; label: string }> = [
     { id: 'agents', label: 'Agents' },
 ];
 
-function SettingsSidebar({ activeTab, onTabChange }: SettingsSidebarProps) {
+function SettingsSidebar({
+    tabs,
+    activeTab,
+    onTabChange,
+}: SettingsSidebarProps) {
     return (
         <nav className="w-48 shrink-0 border-r border-gray-200 py-4">
             <ul className="space-y-1 px-2">
-                {TABS.map((tab) => (
+                {tabs.map((tab) => (
                     <li key={tab.id}>
                         <button
                             type="button"

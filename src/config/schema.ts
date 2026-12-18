@@ -405,10 +405,21 @@ export const Config = z.object({
     auth: AuthConfig,
     summarizer: z.object({
         model: z.string(),
+        /**
+         * Configurations of model features, like for personas. Applies to
+         * node titles and space digests. If not set, provider defaults are
+         * used.
+         */
+        features: z.array(FeatureConfig).optional(),
     }),
     choices: z.object({
         enabled: z.boolean(),
         model: z.string().optional(),
+        /**
+         * Configurations of model features, like for personas. If not set,
+         * provider defaults are used.
+         */
+        features: z.array(FeatureConfig).optional(),
     }),
     /**
      * Models this instance has access to.

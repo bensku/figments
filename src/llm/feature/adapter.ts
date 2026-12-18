@@ -6,9 +6,13 @@ import type { OpenAIResponsesProviderOptions } from '@ai-sdk/openai';
 import type { JSONObject, LanguageModelV4CallOptions } from '@ai-sdk/provider';
 import type { ModelMessage, Tool, ToolSet } from 'ai';
 import type z from 'zod';
-import type { ModelConfig, ModelProvider } from '@/config/schema';
+import type {
+    FeatureConfig,
+    ModelConfig,
+    ModelProvider,
+} from '@/config/schema';
 import type { Persona } from '@/tables/persona';
-import { featureValue } from '.';
+import { type FeatureSettings, featureValue } from '.';
 
 /**
  * Converts a persona's feature configurations into AI SDK tool configurations.
@@ -84,7 +88,7 @@ const GENERIC_REASONING_PROVIDERS: ReadonlySet<z.output<typeof ModelProvider>> =
  * @param persona The persona configuration.
  * @returns Whether the model should think.
  */
-export function thinkingEnabled(persona: Persona): boolean {
+export function thinkingEnabled(persona: FeatureSettings): boolean {
     return (
         featureValue(persona, 'alwaysThinking') === true ||
         featureValue(persona, 'thinking') === true
@@ -100,7 +104,7 @@ export function thinkingEnabled(persona: Persona): boolean {
  */
 export function personaToReasoning(
     provider: z.output<typeof ModelProvider>,
-    persona: Persona,
+    persona: FeatureSettings,
 ): ReasoningLevel | undefined {
     if (!GENERIC_REASONING_PROVIDERS.has(provider)) {
         return undefined; // Configured with provider options instead
@@ -128,7 +132,7 @@ export function personaToReasoning(
  * @param persona The persona configuration.
  * @returns Thinking budget in tokens, or undefined.
  */
-function thinkingBudget(persona: Persona): number | undefined {
+function thinkingBudget(persona: FeatureSettings): number | undefined {
     if (!thinkingEnabled(persona)) {
         return undefined;
     }
@@ -145,7 +149,7 @@ function thinkingBudget(persona: Persona): number | undefined {
  */
 export function personaToProviderOptions(
     config: ModelConfig,
-    persona: Persona,
+    persona: FeatureSettings,
 ): Record<string, JSONObject> {
     switch (config.provider) {
         case 'anthropic':
@@ -274,7 +278,7 @@ export function personaToProviderOptions(
  */
 export function personaToHeaders(
     provider: z.output<typeof ModelProvider>,
-    persona: Persona,
+    persona: FeatureSettings,
 ) {
     switch (provider) {
         case 'anthropic':
@@ -325,4 +329,27 @@ export function applyPrefill(
             // Other providers in general don't support prefill
             return context;
     }
+}
+
+/**
+ * Call options that apply feature configurations to a model that is used
+ * outside of personas, e.g. summarizer. This does NOT use feature
+ * defaults, but instead falls back to provider defaults.
+ * @param config Configuration of model that is used.
+ * @param features Feature configurations, if any were given.
+ * @returns Options for generateText().
+ */
+export function featureCallOptions(
+    config: ModelConfig,
+    features: FeatureConfig[] | undefined,
+) {
+    if (!features) {
+        return {};
+    }
+    const settings = { model: config.id, features };
+    return {
+        reasoning: personaToReasoning(config.provider, settings),
+        providerOptions: personaToProviderOptions(config, settings),
+        headers: personaToHeaders(config.provider, settings),
+    };
 }

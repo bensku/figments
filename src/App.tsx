@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Route, Switch, useLocation } from 'wouter';
 import type { User } from './auth/user';
+import { Home } from './components/home';
 import { SharedSpace } from './components/shared-space';
 import { Sidebar } from './components/sidebar';
 import { Space } from './components/space';
@@ -184,9 +185,7 @@ function SpaceRoute({
                         onFocusChange={handleFocusNode}
                     />
                 ) : (
-                    <div className="h-full flex items-center justify-center text-gray-400">
-                        Select or create a space to get started
-                    </div>
+                    <Home />
                 )}
             </main>
         </SpaceProvider>

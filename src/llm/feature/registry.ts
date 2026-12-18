@@ -18,7 +18,12 @@ export function modelFeatures(model: ModelConfig): Feature[] {
         .filter((feature): feature is Feature => !!feature);
 }
 
-export function featureValue(persona: Persona, featureId: string) {
+/**
+ * Model and configurations of its features, e.g. from a persona.
+ */
+export type FeatureSettings = Pick<Persona, 'model' | 'features'>;
+
+export function featureValue(persona: FeatureSettings, featureId: string) {
     if (!MODEL_MAP.get(persona.model)?.config.features.includes(featureId)) {
         // If model does not even support this feature, how could it have a value?
         // More practically: passing non-undefined value, even null, would probably cause an error

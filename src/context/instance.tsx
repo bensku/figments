@@ -41,6 +41,10 @@ export interface SandboxInfo {
 }
 
 interface InstanceData {
+    /**
+     * Whether server is in development mode.
+     */
+    dev: boolean;
     personas: Persona[];
     models: Model[];
     tools: ToolMeta[];
@@ -65,6 +69,10 @@ export function InstanceProvider({ children }: InstanceProviderProps) {
 
     useEffect(() => {
         Promise.all([
+            fetch('/api/instance/info').then((res) => {
+                if (!res.ok) throw new Error('Failed to fetch instance info');
+                return res.json() as Promise<{ dev: boolean }>;
+            }),
             fetch('/api/instance/personas').then((res) => {
                 if (!res.ok)
                     throw new Error('Failed to fetch instance personas');
@@ -88,8 +96,15 @@ export function InstanceProvider({ children }: InstanceProviderProps) {
                 return res.json() as Promise<SandboxInfo[]>;
             }),
         ])
-            .then(([personas, models, tools, skills, sandboxes]) =>
-                setData({ personas, models, tools, skills, sandboxes }),
+            .then(([info, personas, models, tools, skills, sandboxes]) =>
+                setData({
+                    dev: info.dev,
+                    personas,
+                    models,
+                    tools,
+                    skills,
+                    sandboxes,
+                }),
             )
             .catch(console.error)
             .finally(() => setLoading(false));

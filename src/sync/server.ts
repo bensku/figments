@@ -2,10 +2,17 @@ import { eq, getKey, remove, select, update } from '@bensku/y-query';
 import { Database } from '@hocuspocus/extension-database';
 import { Hocuspocus } from '@hocuspocus/server';
 import type * as Y from 'yjs';
+import type z from 'zod';
 import { checkAccess } from '@/auth/acl';
 import { type Session, validateId } from '@/auth/user';
 import type { ModelPrivacy } from '@/config/schema';
 import { deleteAttachments } from '@/llm/attachment';
+import {
+    recordActivity,
+    scheduleDigest,
+    spaceActivity,
+    summarizeNow,
+} from '@/llm/digest';
 import { generateFragments } from '@/llm/generate';
 import { resolveMinPrivacy, strictestPrivacy } from '@/llm/privacy';
 import { SANDBOX_TYPES, spaceSandboxOwner } from '@/sandbox';
@@ -15,9 +22,9 @@ import {
     FragmentTable,
     NodeTable,
 } from '@/tables/node';
-import { SpaceTable, UserSettingsTable } from '@/tables/user';
+import { isDigestStale, SpaceTable, UserSettingsTable } from '@/tables/user';
 import { BLOBS } from '@/utils/blob';
-import { ClientMessage } from './messages';
+import { ClientMessage, type ServerMessage } from './messages';
 
 /**
  * Whether documents are known to have been deleted, by name. Deleted
@@ -28,7 +35,7 @@ const DELETED_DOCS = new Map<string, boolean>();
 
 const DELETED_DOCS_DIR = 'deleted-docs';
 
-async function isDeleted(documentName: string): Promise<boolean> {
+export async function isDeleted(documentName: string): Promise<boolean> {
     let deleted = DELETED_DOCS.get(documentName);
     if (deleted === undefined) {
         const marker = await BLOBS.read(`${DELETED_DOCS_DIR}/${documentName}`);
@@ -158,6 +165,15 @@ export const hocuspocus = new Hocuspocus({
                         ),
                     ),
                 );
+                // Space is in use from now on, even if this fails
+                recordActivity(userId, connection.context.docId).catch((e) =>
+                    console.warn(
+                        'Recording activity of',
+                        documentName,
+                        'failed',
+                        e,
+                    ),
+                );
                 const abort = new AbortController();
                 const generations = GENERATIONS.get(documentName) ?? new Set();
                 GENERATIONS.set(documentName, generations.add(abort));
@@ -233,6 +249,16 @@ export const hocuspocus = new Hocuspocus({
                     if (DELETED_DOCS.get(documentName)) {
                         // Deleted meanwhile; generation may have stored more
                         await deleteSpaceData(userId, connection.context.docId);
+                    } else {
+                        spaceActivity(userId, connection.context.docId).catch(
+                            (e) =>
+                                console.warn(
+                                    'Recording activity of',
+                                    documentName,
+                                    'failed',
+                                    e,
+                                ),
+                        );
                     }
                 }
                 break;
@@ -249,6 +275,56 @@ export const hocuspocus = new Hocuspocus({
                 await deleteSpace(userId, message.space);
                 break;
             }
+            case 'refreshDigest': {
+                if (connection.context.docId !== 'config') {
+                    throw new Error(
+                        'digests are refreshed through user config',
+                    );
+                }
+                checkAccess(session, [
+                    { type: 'write-user', resource: userId },
+                ]);
+                validateId(message.space, 'space id');
+                if (message.force) {
+                    if (process.env.NODE_ENV === 'production') {
+                        throw new Error('forced digests are for development');
+                    }
+                    const start = Date.now();
+                    let reply: z.infer<typeof ServerMessage>;
+                    try {
+                        const report = await summarizeNow(
+                            userId,
+                            message.space,
+                        );
+                        reply = {
+                            type: 'digestReport',
+                            space: message.space,
+                            ...report,
+                            duration: Date.now() - start,
+                        };
+                    } catch (e) {
+                        console.warn('Forced digest failed', e);
+                        reply = {
+                            type: 'digestReport',
+                            space: message.space,
+                            status: 'failed',
+                            error: String(e),
+                            duration: Date.now() - start,
+                        };
+                    }
+                    connection.sendStateless(JSON.stringify(reply));
+                    break;
+                }
+                let stale = false;
+                await openDocServer(`${userId}/config`, async (doc) => {
+                    const row = getKey(doc, SpaceTable, message.space);
+                    stale = !!row && isDigestStale(row);
+                });
+                if (stale) {
+                    scheduleDigest(userId, message.space);
+                }
+                break;
+            }
         }
     },
 });
@@ -258,7 +334,7 @@ export const hocuspocus = new Hocuspocus({
  * @param userId User id.
  * @returns Minimum privacy level, or undefined if there is no requirement.
  */
-async function userMinPrivacy(
+export async function userMinPrivacy(
     userId: string,
 ): Promise<ModelPrivacy | undefined> {
     let minPrivacy: ModelPrivacy | undefined;

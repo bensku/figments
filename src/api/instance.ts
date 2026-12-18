@@ -11,6 +11,14 @@ import { modelVendor } from '@/llm/vendor';
 import { router } from './router';
 
 export const instanceRoutes = router({
+    '/api/instance/info': async (req) => {
+        await requireUser(req);
+        return Response.json({
+            // Development tools are shown in UI
+            dev: process.env.NODE_ENV !== 'production',
+        });
+    },
+
     // Allow user to get list of admin-specified personas (for display purposes)
     '/api/instance/personas': async (req) => {
         await requireUser(req);

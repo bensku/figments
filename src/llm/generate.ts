@@ -29,6 +29,7 @@ import {
 import { loadContext, systemPrompt } from './context';
 import {
     applyPrefill,
+    featureCallOptions,
     personaToHeaders,
     personaToProviderOptions,
     personaToReasoning,
@@ -833,6 +834,7 @@ async function finishNode(
                 update(doc, SpaceTable, {
                     key: spaceId,
                     title: summary,
+                    titleGenerated: true,
                 });
             }
         });
@@ -890,6 +892,7 @@ async function generateSummary(
 
     const result = await generateText({
         model: model.model,
+        ...featureCallOptions(model.config, CONFIG.summarizer.features),
         system: 'You are a message summarizer for an AI chat application.',
         messages: context,
     });
@@ -936,6 +939,7 @@ async function generateChoices(
     // Generate JSON that matches our schema
     const result = await generateText({
         model: model.model,
+        ...featureCallOptions(model.config, CONFIG.choices.features),
         system: `When prompted, write up to three potential replies to be presented to the user of AI chat application.
 They should be short and on point; do not try to emulate the user's mannerisms.
 If you cannot think of good replies (e.g. when starting conversation), it is ok to write none.`,

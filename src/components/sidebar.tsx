@@ -1,29 +1,29 @@
-import { any, type Row, update, upsert } from '@bensku/y-query';
+import { any, type Row } from '@bensku/y-query';
 import { useQuery } from '@bensku/y-query-react';
 import type { HocuspocusProvider } from '@hocuspocus/provider';
 import {
-    MoreHorizontal,
+    LayoutGrid,
     PanelLeftClose,
     PanelLeftOpen,
-    Pencil,
     Pin,
     Plus,
     Settings,
-    Trash2,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
-import { navigate } from 'wouter/use-browser-location';
 import type * as Y from 'yjs';
 import { SettingsModal } from '@/components/settings/modal';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { Dropdown, DropdownItem } from '@/components/ui/dropdown';
+import {
+    RenameInput,
+    SpaceActionsMenu,
+    useSpaceActions,
+} from '@/components/space-actions';
 import { useUI } from '@/context/ui';
 import { useUser } from '@/context/user';
-import { useAutoFocus } from '@/hooks/useAutoFocus';
-import { sendMessage } from '@/sync/hocuspocus';
-import { SpaceTable } from '@/tables/user';
+import { useCreateSpace } from '@/hooks/useCreateSpace';
+import { SpaceTable, spaceActiveAt } from '@/tables/user';
 import { cn } from '@/utils/cn';
+import { groupByDate } from '@/utils/date-groups';
 
 type SpaceRow = Row<typeof SpaceTable>;
 
@@ -58,16 +58,7 @@ export const Sidebar = ({ openSpace }: { openSpace: string }) => {
     const isOverlay = sidebarCollapsed && peeking;
     const panelVisible = !sidebarCollapsed || peeking;
 
-    const createSpace = () => {
-        if (!userDoc) return;
-        const spaceId = crypto.randomUUID();
-        upsert(userDoc, SpaceTable, {
-            key: spaceId,
-            title: '',
-            createdAt: Date.now(),
-        });
-        navigate(`/space/${spaceId}`);
-    };
+    const createSpace = useCreateSpace();
 
     const setCollapsed = (collapsed: boolean) => {
         // Collapsing ends peeking too, so the panel slides away even though
@@ -92,9 +83,9 @@ export const Sidebar = ({ openSpace }: { openSpace: string }) => {
             <SidebarRail
                 inert={!sidebarCollapsed}
                 displayName={displayName}
-                canCreate={!!userDoc}
+                canCreate={!!createSpace}
                 onExpand={() => setCollapsed(false)}
-                onCreateSpace={createSpace}
+                onCreateSpace={() => createSpace?.()}
                 onOpenSettings={openSettings}
                 onPeekStart={() => schedulePeek(true, PEEK_OPEN_DELAY)}
                 onPeekCancel={cancelPeek}
@@ -122,7 +113,7 @@ export const Sidebar = ({ openSpace }: { openSpace: string }) => {
                     <button
                         type="button"
                         onClick={createSpace}
-                        disabled={!userDoc}
+                        disabled={!createSpace}
                         className="w-full px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 rounded-lg flex items-center gap-2"
                     >
                         <Plus className="w-4 h-4" aria-hidden="true" />
@@ -171,7 +162,15 @@ function SidebarHeader({
     const label = isOverlay ? 'Keep sidebar open' : 'Collapse sidebar';
     return (
         <div className="h-14 shrink-0 px-3 border-b border-gray-200 flex items-center justify-between">
-            <h1 className="text-lg font-semibold text-gray-800">Figments</h1>
+            <h1 className="text-lg font-semibold text-gray-800">
+                <Link
+                    href="/"
+                    className="rounded hover:text-gray-950"
+                    title="All spaces"
+                >
+                    Figments
+                </Link>
+            </h1>
             <button
                 type="button"
                 onClick={isOverlay ? onPin : onCollapse}
@@ -238,6 +237,14 @@ function SidebarRail({
             >
                 <Plus className="w-5 h-5" aria-hidden="true" />
             </button>
+            <Link
+                href="/"
+                className={cn(ICON_BUTTON, 'mt-1')}
+                aria-label="All spaces"
+                title="All spaces"
+            >
+                <LayoutGrid className="w-5 h-5" aria-hidden="true" />
+            </Link>
             {/* Empty area reveals the sidebar on hover */}
             {/* biome-ignore lint/a11y/noStaticElementInteractions: Hover detection for peeking */}
             <div
@@ -258,51 +265,6 @@ function SidebarRail({
     );
 }
 
-interface SpaceGroup {
-    label: string;
-    spaces: SpaceRow[];
-}
-
-/**
- * Groups spaces by how long ago they were created, newest first.
- */
-function groupSpaces(spaces: SpaceRow[], now: Date): SpaceGroup[] {
-    const daysAgo = (days: number) =>
-        new Date(
-            now.getFullYear(),
-            now.getMonth(),
-            now.getDate() - days,
-        ).getTime();
-    const recent = [
-        { label: 'Today', since: daysAgo(0) },
-        { label: 'Yesterday', since: daysAgo(1) },
-        { label: 'Previous 7 days', since: daysAgo(7) },
-        { label: 'Previous 30 days', since: daysAgo(30) },
-    ];
-
-    const groups: SpaceGroup[] = [];
-    const sorted = [...spaces].sort((a, b) => b.createdAt - a.createdAt);
-    for (const space of sorted) {
-        const created = new Date(space.createdAt);
-        const label =
-            recent.find((group) => space.createdAt >= group.since)?.label ??
-            created.toLocaleDateString(undefined, {
-                month: 'long',
-                year:
-                    created.getFullYear() === now.getFullYear()
-                        ? undefined
-                        : 'numeric',
-            });
-        const last = groups.at(-1);
-        if (last?.label === label) {
-            last.spaces.push(space);
-        } else {
-            groups.push({ label, spaces: [space] });
-        }
-    }
-    return groups;
-}
-
 function SpaceList({
     doc,
     provider,
@@ -313,37 +275,12 @@ function SpaceList({
     openSpace: string;
 }) {
     const spaces = useQuery(doc, SpaceTable, () => any(), [], 'content');
-    const [renamingSpaceId, setRenamingSpaceId] = useState<string | null>(null);
-    const [deletingSpace, setDeletingSpace] = useState<SpaceRow | null>(null);
+    const actions = useSpaceActions(doc, provider, openSpace);
 
     const openTitle = spaces.find((space) => space.key === openSpace)?.title;
     useEffect(() => {
         document.title = openTitle ? `${openTitle} · Figments` : 'Figments';
     }, [openTitle]);
-
-    const handleRename = (spaceId: string, title: string) => {
-        setRenamingSpaceId(null);
-        if (title) {
-            update(doc, SpaceTable, { key: spaceId, title });
-        }
-    };
-
-    const handleConfirmDelete = () => {
-        if (!deletingSpace) return;
-
-        // Server removes the space from our doc, and deletes its content
-        sendMessage(provider, {
-            type: 'deleteSpace',
-            space: deletingSpace.key,
-        });
-
-        // If we're deleting the currently open space, navigate to home
-        if (deletingSpace.key === openSpace) {
-            navigate('/');
-        }
-
-        setDeletingSpace(null);
-    };
 
     if (spaces.length === 0) {
         return (
@@ -355,19 +292,19 @@ function SpaceList({
 
     return (
         <nav aria-label="Spaces" className="flex-1 overflow-y-auto px-2 pb-2">
-            {groupSpaces(spaces, new Date()).map((group) => (
+            {groupByDate(spaces, spaceActiveAt, new Date()).map((group) => (
                 <section key={group.label}>
                     <h2 className="sticky top-0 z-10 bg-gray-50 px-3 pt-4 pb-1 text-xs font-medium text-gray-500">
                         {group.label}
                     </h2>
                     <ul>
-                        {group.spaces.map((space) => (
-                            <li key={space.key}>
-                                {renamingSpaceId === space.key ? (
+                        {group.items.map((space) => (
+                            <li key={space.key} className="mb-px">
+                                {actions.renamingId === space.key ? (
                                     <RenameInput
                                         initialTitle={space.title}
                                         onDone={(title) =>
-                                            handleRename(space.key, title)
+                                            actions.rename(space, title)
                                         }
                                     />
                                 ) : (
@@ -375,9 +312,11 @@ function SpaceList({
                                         space={space}
                                         active={space.key === openSpace}
                                         onRename={() =>
-                                            setRenamingSpaceId(space.key)
+                                            actions.startRename(space)
                                         }
-                                        onDelete={() => setDeletingSpace(space)}
+                                        onDelete={() =>
+                                            actions.requestDelete(space)
+                                        }
                                     />
                                 )}
                             </li>
@@ -385,18 +324,7 @@ function SpaceList({
                     </ul>
                 </section>
             ))}
-
-            {deletingSpace && (
-                <ConfirmDialog
-                    isOpen
-                    onConfirm={handleConfirmDelete}
-                    onCancel={() => setDeletingSpace(null)}
-                    title="Delete space?"
-                    message={`Are you sure you want to delete "${deletingSpace.title || 'Untitled space'}"?`}
-                    confirmLabel="Delete"
-                    confirmVariant="danger"
-                />
-            )}
+            {actions.deleteDialog}
         </nav>
     );
 }
@@ -418,7 +346,7 @@ function SpaceItem({
     return (
         // biome-ignore lint/a11y/noStaticElementInteractions: Context menu is a shortcut for the visible menu button
         <div
-            className="group relative mb-px"
+            className="group relative"
             onContextMenu={(e) => {
                 e.preventDefault();
                 setMenuOpen(true);
@@ -440,91 +368,20 @@ function SpaceItem({
                 {title}
             </Link>
             <div className="absolute inset-y-0 right-1 flex items-center">
-                <Dropdown
+                <SpaceActionsMenu
+                    title={title}
                     open={menuOpen}
                     onOpenChange={setMenuOpen}
-                    align="right"
-                    position="auto"
-                    trigger={
-                        <button
-                            type="button"
-                            className={cn(
-                                'p-1 rounded-md transition-opacity',
-                                active
-                                    ? 'text-blue-700 hover:bg-blue-200'
-                                    : 'text-gray-500 hover:bg-gray-200',
-                                // Always visible on touch screens
-                                menuOpen || active
-                                    ? 'opacity-100'
-                                    : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100',
-                            )}
-                            aria-label={`Actions for ${title}`}
-                            title="More actions"
-                        >
-                            <MoreHorizontal
-                                className="w-4 h-4"
-                                aria-hidden="true"
-                            />
-                        </button>
+                    onRename={onRename}
+                    onDelete={onDelete}
+                    visible={active}
+                    className={
+                        active
+                            ? 'text-blue-700 hover:bg-blue-200'
+                            : 'text-gray-500 hover:bg-gray-200'
                     }
-                >
-                    <DropdownItem
-                        onClick={onRename}
-                        icon={<Pencil className="w-full h-full" />}
-                    >
-                        Rename
-                    </DropdownItem>
-                    <DropdownItem
-                        onClick={onDelete}
-                        destructive
-                        icon={<Trash2 className="w-full h-full" />}
-                    >
-                        Delete
-                    </DropdownItem>
-                </Dropdown>
+                />
             </div>
-        </div>
-    );
-}
-
-/**
- * Inline editor for space title. Enter or blur saves, Escape cancels.
- * Empty title is given to onDone on cancel, or when the title was cleared.
- */
-function RenameInput({
-    initialTitle,
-    onDone,
-}: {
-    initialTitle: string;
-    onDone: (title: string) => void;
-}) {
-    const [title, setTitle] = useState(initialTitle);
-    const inputRef = useRef<HTMLInputElement>(null);
-    // Blur fires after Enter/Escape too, so only the first one counts
-    const doneRef = useRef(false);
-    useAutoFocus(true, inputRef, true);
-
-    const finish = (value: string) => {
-        if (doneRef.current) return;
-        doneRef.current = true;
-        onDone(value.trim());
-    };
-
-    return (
-        <div className="mb-px">
-            <input
-                ref={inputRef}
-                type="text"
-                value={title}
-                aria-label="Space title"
-                onChange={(e) => setTitle(e.target.value)}
-                onKeyDown={(e) => {
-                    if (e.key === 'Enter') finish(title);
-                    if (e.key === 'Escape') finish('');
-                }}
-                onBlur={() => finish(title)}
-                className="w-full px-3 py-1.5 text-sm bg-white border border-blue-500 rounded-lg focus:outline-none"
-            />
         </div>
     );
 }

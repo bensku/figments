@@ -4,16 +4,23 @@ type = "none"
 userId = "admin"
 userName = "Test user"
 
-# LLM-generated messages are summarized for the tree view with this model
+# Various things are summarized for the user using this model
 # Use a cheap and fast model here!
 [summarizer]
 model = "default"
+# Optionally, configure features of the model like effort
+#features = [
+#    { feature = "thinking", value = true },
+#    { feature = "thinkingEffort", value = "low" },
+#]
 
 # Enable reply option ("choice") generation
-# USe a cheap and fast model here, too!
+# Use a cheap and fast model here, too!
 [choices]
 enabled = true
 model = "default"
+# Features can be configured here too, see [summarizer]
+#features = [ { feature = "thinking", value = false } ]
 
 # Configure the models!
 [[models]]
