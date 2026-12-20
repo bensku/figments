@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 
 interface ConfirmDialogProps {
     isOpen: boolean;
@@ -65,7 +66,7 @@ export function ConfirmDialog({
             ? 'bg-red-600 hover:bg-red-700 text-white'
             : 'bg-blue-600 hover:bg-blue-700 text-white';
 
-    return (
+    return createPortal(
         // biome-ignore lint/a11y/noStaticElementInteractions: backdrop click-to-close is intentional
         <div
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
@@ -112,7 +113,8 @@ export function ConfirmDialog({
                     </button>
                 </div>
             </div>
-        </div>
+        </div>,
+        document.body,
     );
 }
 

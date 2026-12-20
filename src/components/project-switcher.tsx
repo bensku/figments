@@ -11,6 +11,7 @@ import {
     UserRound,
 } from 'lucide-react';
 import { type FormEvent, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { navigate } from 'wouter/use-browser-location';
 import type * as Y from 'yjs';
 import type { CreateProjectResponse } from '@/api/project';
@@ -274,7 +275,7 @@ function NameDialog({
             .finally(() => setBusy(false));
     };
 
-    return (
+    return createPortal(
         // biome-ignore lint/a11y/noStaticElementInteractions: backdrop click-to-close is intentional
         <div
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
@@ -333,6 +334,7 @@ function NameDialog({
                     </button>
                 </div>
             </form>
-        </div>
+        </div>,
+        document.body,
     );
 }

@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 
 interface ModalProps {
     isOpen: boolean;
@@ -59,7 +60,7 @@ export function Modal({
         }
     };
 
-    return (
+    return createPortal(
         // biome-ignore lint/a11y/noStaticElementInteractions: backdrop click-to-close is intentional
         <div
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
@@ -108,6 +109,7 @@ export function Modal({
                 </div>
                 <div className="flex-1 min-h-0">{children}</div>
             </div>
-        </div>
+        </div>,
+        document.body,
     );
 }
