@@ -12,7 +12,7 @@ import {
 import Markdown, { type Components } from 'react-markdown';
 import rehypeHighlight from 'rehype-highlight';
 import remarkGfm from 'remark-gfm';
-import { useSpace } from '@/context/space';
+import { useAttachmentUrl } from '@/hooks/useAttachmentUrl';
 import { usePersona } from '@/hooks/usePersonas';
 import type { Citation } from '@/llm/citation';
 import type { FragmentTable } from '@/tables/node';
@@ -372,12 +372,15 @@ function WarningFragment({ fragment }: FragmentProps<'warning'>) {
 }
 
 function FileFragment({ fragment }: FragmentProps<'file'>) {
-    const { spaceId } = useSpace();
+    const attachmentUrl = useAttachmentUrl();
     // Other images, e.g. SVG, are served as downloads only
     const isImage =
         fragment.data.mediaType.startsWith('image/') &&
         isInlineMediaType(fragment.data.mediaType);
-    const src = `/api/attachment/${spaceId}/${fragment.data.attachmentId}?type=${encodeURIComponent(fragment.data.mediaType)}`;
+    const src = attachmentUrl(
+        fragment.data.attachmentId,
+        fragment.data.mediaType,
+    );
 
     if (isImage) {
         return (

@@ -8,81 +8,99 @@ import {
 } from 'react';
 import type * as Y from 'yjs';
 import { createHocuspocusConnection } from '@/sync/hocuspocus';
-import { importUserPersonas } from '@/tables/persona';
+import { importProjectPersonas } from '@/tables/persona';
+import { useOptionalProject } from './project';
 import { useShareToken } from './share-token';
-import { useOptionalUser } from './user';
 
 interface SpaceContextValue {
+    /**
+     * Project that the space is in.
+     */
+    projectId: string;
     spaceId: string | null;
     spaceDoc: Y.Doc | null;
     provider: HocuspocusProvider | null;
     readOnly: boolean;
+    /**
+     * Whether access to the space was denied, e.g. because it was deleted.
+     */
+    denied: boolean;
 }
 
 const SpaceContext = createContext<SpaceContextValue | null>(null);
 
 interface SpaceProviderProps {
     spaceId: string | null;
-    /** Owner user ID - required for shared spaces where the viewer is not the owner */
-    ownerUserId?: string;
-    userDoc: Y.Doc | null;
+    /**
+     * Project that the space is in. Defaults to project of ProjectProvider;
+     * required for spaces that were shared alone.
+     */
+    projectId?: string;
     children: ReactNode;
 }
 
 export function SpaceProvider({
     spaceId,
-    ownerUserId,
+    projectId: projectIdProp,
     children,
 }: SpaceProviderProps) {
-    const user = useOptionalUser();
-    const userDoc = user?.userDoc ?? null;
+    const project = useOptionalProject();
     const shareToken = useShareToken();
-
-    // For shared spaces, use the owner's userId; otherwise use the current user's
-    const userId = ownerUserId ?? user?.userId;
+    const projectId = projectIdProp ?? project?.projectId;
+    if (!projectId) {
+        throw new Error('SpaceProvider needs a project');
+    }
+    const inProject = project?.projectId === projectId;
+    // Project personas are imported to spaces when they are opened
+    const projectDoc =
+        inProject && project?.projectSynced ? project.projectDoc : null;
 
     const [spaceDoc, setSpaceDoc] = useState<Y.Doc | null>(null);
     const [provider, setProvider] = useState<HocuspocusProvider | null>(null);
     const [readOnly, setReadOnly] = useState(false);
+    const [denied, setDenied] = useState(false);
 
     useEffect(() => {
         // Clear doc and provider while loading new space
         setSpaceDoc(null);
         setProvider(null);
         setReadOnly(false);
+        setDenied(false);
 
-        if (!spaceId || !userId) {
+        if (!spaceId) {
             return;
         }
 
-        // For normal (non-shared) spaces, wait for userDoc to be ready
-        if (!shareToken && !userDoc) {
+        // Spaces in project wait for project, so that its personas are there
+        if (inProject && !projectDoc) {
             return;
         }
 
+        let writable = true;
         const connection = createHocuspocusConnection({
-            name: `${userId}/${spaceId}`,
+            name: `${projectId}/${spaceId}`,
             shareToken: shareToken ?? undefined,
             onSynced(doc) {
-                // Sync user personas to space (only for authenticated users with their own doc)
-                if (userDoc) {
-                    importUserPersonas(userDoc, doc);
+                if (projectDoc && writable) {
+                    importProjectPersonas(projectDoc, doc);
                 }
                 setSpaceDoc(doc);
             },
             onAuthenticated(scope) {
-                setReadOnly(scope === 'readonly');
+                writable = scope !== 'readonly';
+                setReadOnly(!writable);
             },
+            onAuthFailed: () => setDenied(true),
         });
 
         setProvider(connection.provider);
 
         return () => connection.destroy();
-    }, [spaceId, userDoc, userId, shareToken]);
+    }, [spaceId, projectId, projectDoc, inProject, shareToken]);
 
     return (
         <SpaceContext.Provider
-            value={{ spaceId, spaceDoc, provider, readOnly }}
+            value={{ projectId, spaceId, spaceDoc, provider, readOnly, denied }}
         >
             {children}
         </SpaceContext.Provider>

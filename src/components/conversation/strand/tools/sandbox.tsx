@@ -1,5 +1,5 @@
 import z from 'zod';
-import { useSpace } from '@/context/space';
+import { useAttachmentUrl } from '@/hooks/useAttachmentUrl';
 import { FileToolOutput } from '@/llm/tool/file-output';
 import { isInlineMediaType } from '@/utils/media-type';
 import { ToolExpandButton, ToolExpandPanel, useToolExpand } from './shared';
@@ -39,7 +39,7 @@ function isErrorResult(result: unknown): boolean {
  * the model viewed.
  */
 function SandboxOutput({ result }: { result: unknown }) {
-    const { spaceId } = useSpace();
+    const attachmentUrl = useAttachmentUrl();
     if (result === undefined || result === null) {
         return <div className="text-xs text-gray-400 italic">Running...</div>;
     }
@@ -49,7 +49,10 @@ function SandboxOutput({ result }: { result: unknown }) {
         return (
             <div className="space-y-1">
                 {files.data.files.map((file) => {
-                    const src = `/api/attachment/${spaceId}/${file.attachmentId}?type=${encodeURIComponent(file.mediaType)}`;
+                    const src = attachmentUrl(
+                        file.attachmentId,
+                        file.mediaType,
+                    );
                     return file.mediaType.startsWith('image/') &&
                         isInlineMediaType(file.mediaType) ? (
                         <img

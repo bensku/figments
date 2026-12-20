@@ -4,13 +4,12 @@ import { useMemo } from 'react';
 import type * as Y from 'yjs';
 import type { PersonaSource } from '@/components/settings/persona/persona-card';
 import { useOptionalInstance } from '@/context/instance';
-import { useOptionalUser } from '@/context/user';
+import { useOptionalProject } from '@/context/project';
 import {
     type Persona,
     PersonaSelectionTable,
     type PersonaSlot,
     PersonaTable,
-    selectionSlots,
 } from '@/tables/persona';
 
 export interface PersonaWithSource {
@@ -23,13 +22,13 @@ export interface SelectedPersona extends PersonaWithSource {
 }
 
 /**
- * Hook to get all available personas from instance, space, and user sources.
+ * Hook to get all available personas from instance, space, and project sources.
  * Also returns the currently selected personas based on user selection.
  */
 export function useAvailablePersonas(spaceDoc: Y.Doc) {
     const instancePersonas = useOptionalInstance()?.data?.personas ?? [];
-    const userContext = useOptionalUser();
-    const userDoc = userContext?.userDoc ?? null;
+    const projectContext = useOptionalProject();
+    const projectDoc = projectContext?.projectDoc ?? null;
     const spacePersonas = useQuery(
         spaceDoc,
         PersonaTable,
@@ -39,16 +38,16 @@ export function useAvailablePersonas(spaceDoc: Y.Doc) {
     );
 
     // Note: React hooks must be called unconditionally, so we query spaceDoc as
-    // fallback when userDoc is null. The result is discarded in that case.
+    // fallback when projectDoc is null. The result is discarded in that case.
     // This is slightly wasteful but only happens briefly during initial load.
-    const userPersonasQuery = useQuery(
-        userDoc ?? spaceDoc,
+    const projectPersonasQuery = useQuery(
+        projectDoc ?? spaceDoc,
         PersonaTable,
         () => any(),
         [],
         'content',
     );
-    const userPersonas = userDoc ? userPersonasQuery : [];
+    const projectPersonas = projectDoc ? projectPersonasQuery : [];
 
     // Build ordered list with sources (same order as editor modal, sorted alphabetically within categories)
     const allPersonasWithSource = useMemo(() => {
@@ -56,45 +55,45 @@ export function useAvailablePersonas(spaceDoc: Y.Doc) {
         const sortByTitle = (a: Persona, b: Persona) =>
             a.title.localeCompare(b.title);
 
-        // 1. Space personas (excluding those synced from user), sorted alphabetically
+        // 1. Space personas (excluding those synced from project), sorted alphabetically
         const spaceOnly = spacePersonas
-            .filter((p) => !userPersonas.find((up) => up.key === p.key))
+            .filter((p) => !projectPersonas.find((up) => up.key === p.key))
             .sort(sortByTitle)
             .map((p): PersonaWithSource => ({ persona: p, source: 'space' }));
 
-        // 2. User personas synced to space, sorted alphabetically
-        const userSynced = userPersonas
+        // 2. Project personas synced to space, sorted alphabetically
+        const projectSynced = projectPersonas
             .filter((p) => spacePersonaKeys.has(p.key))
             .sort(sortByTitle)
-            .map((p): PersonaWithSource => ({ persona: p, source: 'user' }));
+            .map((p): PersonaWithSource => ({ persona: p, source: 'project' }));
 
         // 3. Instance personas (keep original order)
         const instanceList = instancePersonas.map(
             (p): PersonaWithSource => ({ persona: p, source: 'instance' }),
         );
 
-        return [...spaceOnly, ...userSynced, ...instanceList].filter(
+        return [...spaceOnly, ...projectSynced, ...instanceList].filter(
             ({ persona }) => (persona.type ?? 'preset') === 'preset',
         );
-    }, [instancePersonas, spacePersonas, userPersonas]);
+    }, [instancePersonas, spacePersonas, projectPersonas]);
 
     const allPersonas = useMemo(
         () => allPersonasWithSource.map((p) => p.persona),
         [allPersonasWithSource],
     );
 
-    // User presets that could be imported to this space
+    // Project presets that could be imported to this space
     const importablePersonas = useMemo(() => {
         const spacePersonaKeys = new Set(spacePersonas.map((p) => p.key));
-        return userPersonas
+        return projectPersonas
             .filter(
                 (p) =>
                     !spacePersonaKeys.has(p.key) &&
                     (p.type ?? 'preset') === 'preset',
             )
             .sort((a, b) => a.title.localeCompare(b.title))
-            .map((p): PersonaWithSource => ({ persona: p, source: 'user' }));
-    }, [spacePersonas, userPersonas]);
+            .map((p): PersonaWithSource => ({ persona: p, source: 'project' }));
+    }, [spacePersonas, projectPersonas]);
 
     const personaSelection = useRow(
         spaceDoc,
@@ -105,7 +104,7 @@ export function useAvailablePersonas(spaceDoc: Y.Doc) {
     const firstPersona = allPersonas[0];
     const slots = useMemo(
         () =>
-            selectionSlots(personaSelection) ??
+            personaSelection?.slots ??
             (firstPersona
                 ? [{ id: 'default', personaId: firstPersona.key }]
                 : []),
@@ -133,7 +132,7 @@ export function useAvailablePersonas(spaceDoc: Y.Doc) {
         allPersonasWithSource,
         /** All personas (flat list) */
         allPersonas,
-        /** User presets that are not yet in this space */
+        /** Project presets that are not yet in this space */
         importablePersonas,
         /** Current selection, including personas that are not available */
         slots,

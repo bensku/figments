@@ -1,32 +1,29 @@
 import { type Row, update } from '@bensku/y-query';
-import type { HocuspocusProvider } from '@hocuspocus/provider';
 import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import { type ReactNode, useRef, useState } from 'react';
 import { navigate } from 'wouter/use-browser-location';
 import type * as Y from 'yjs';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { ConfirmDialog, ErrorDialog } from '@/components/ui/confirm-dialog';
 import { Dropdown, DropdownItem } from '@/components/ui/dropdown';
+import { useProject } from '@/context/project';
 import { useAutoFocus } from '@/hooks/useAutoFocus';
-import { sendMessage } from '@/sync/hocuspocus';
-import { SpaceTable } from '@/tables/user';
+import { SpaceTable } from '@/tables/project';
+import { apiRequest } from '@/utils/api';
 import { cn } from '@/utils/cn';
 
 type SpaceRow = Row<typeof SpaceTable>;
 
 /**
  * Renaming and deleting spaces, shared by everything that lists them.
- * @param doc User's config document.
- * @param provider Connection to user's config document.
+ * @param doc Project document.
  * @param openSpace Id of space that is open, if any. If it is deleted, home
- * page is opened instead.
+ * page of project is opened instead.
  */
-export function useSpaceActions(
-    doc: Y.Doc,
-    provider: HocuspocusProvider,
-    openSpace?: string,
-) {
+export function useSpaceActions(doc: Y.Doc, openSpace?: string) {
+    const { projectId } = useProject();
     const [renamingId, setRenamingId] = useState<string | null>(null);
     const [deleting, setDeleting] = useState<SpaceRow | null>(null);
+    const [error, setError] = useState<string | null>(null);
 
     const rename = (space: SpaceRow, title: string) => {
         setRenamingId(null);
@@ -43,24 +40,31 @@ export function useSpaceActions(
 
     const confirmDelete = () => {
         if (!deleting) return;
-        // Server removes the space from our doc, and deletes its content
-        sendMessage(provider, { type: 'deleteSpace', space: deleting.key });
+        // Server removes the space from project, and deletes its content
+        apiRequest(
+            'DELETE',
+            `/api/projects/${projectId}/spaces/${deleting.key}`,
+        ).catch((e) => setError(`Deleting space failed: ${e.message}`));
         if (deleting.key === openSpace) {
-            navigate('/');
+            navigate(`/p/${projectId}`);
         }
         setDeleting(null);
     };
 
-    const deleteDialog: ReactNode = deleting && (
-        <ConfirmDialog
-            isOpen
-            onConfirm={confirmDelete}
-            onCancel={() => setDeleting(null)}
-            title="Delete space?"
-            message={`Are you sure you want to delete "${deleting.title || 'Untitled space'}"?`}
-            confirmLabel="Delete"
-            confirmVariant="danger"
-        />
+    const deleteDialog: ReactNode = error ? (
+        <ErrorDialog message={error} onClose={() => setError(null)} />
+    ) : (
+        deleting && (
+            <ConfirmDialog
+                isOpen
+                onConfirm={confirmDelete}
+                onCancel={() => setDeleting(null)}
+                title="Delete space?"
+                message={`Are you sure you want to delete "${deleting.title || 'Untitled space'}"?`}
+                confirmLabel="Delete"
+                confirmVariant="danger"
+            />
+        )
     );
 
     return {

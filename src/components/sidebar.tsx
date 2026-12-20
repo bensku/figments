@@ -1,8 +1,7 @@
 import { any, type Row } from '@bensku/y-query';
 import { useQuery } from '@bensku/y-query-react';
-import type { HocuspocusProvider } from '@hocuspocus/provider';
 import {
-    LayoutGrid,
+    House,
     PanelLeftClose,
     PanelLeftOpen,
     Pin,
@@ -12,16 +11,18 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import type * as Y from 'yjs';
+import { ProjectSwitcher } from '@/components/project-switcher';
 import { SettingsModal } from '@/components/settings/modal';
 import {
     RenameInput,
     SpaceActionsMenu,
     useSpaceActions,
 } from '@/components/space-actions';
+import { useProject } from '@/context/project';
 import { useUI } from '@/context/ui';
 import { useUser } from '@/context/user';
 import { useCreateSpace } from '@/hooks/useCreateSpace';
-import { SpaceTable, spaceActiveAt } from '@/tables/user';
+import { SpaceTable, spaceActiveAt } from '@/tables/project';
 import { cn } from '@/utils/cn';
 import { groupByDate } from '@/utils/date-groups';
 
@@ -34,15 +35,24 @@ type SpaceRow = Row<typeof SpaceTable>;
 const PEEK_OPEN_DELAY = 150;
 const PEEK_CLOSE_DELAY = 300;
 
+/**
+ * Navigation rows above the list of spaces.
+ */
+const NAV_ITEM =
+    'w-full px-3 py-1.5 text-sm font-medium rounded-lg flex items-center gap-2 transition-colors';
+
+const NAV_ITEM_IDLE = 'text-gray-700 hover:bg-gray-100';
+
 const ICON_BUTTON =
     'p-1.5 rounded-lg text-gray-500 hover:text-gray-800 hover:bg-gray-200 transition-colors';
 
 /**
- * Sidebar with user's spaces. When collapsed, a narrow rail stays visible.
+ * Sidebar with spaces of the open project. When collapsed, a narrow rail stays visible.
  * Hovering over the rail's empty area shows the sidebar on top of content.
  */
 export const Sidebar = ({ openSpace }: { openSpace: string }) => {
-    const { displayName, userDoc, userProvider } = useUser();
+    const { displayName } = useUser();
+    const { projectId, projectDoc, projectSynced } = useProject();
     const { sidebarCollapsed, setSidebarCollapsed } = useUI();
     const [peeking, setPeeking] = useState(false);
     const [settingsOpen, setSettingsOpen] = useState(false);
@@ -81,6 +91,7 @@ export const Sidebar = ({ openSpace }: { openSpace: string }) => {
             />
 
             <SidebarRail
+                projectId={projectId}
                 inert={!sidebarCollapsed}
                 displayName={displayName}
                 canCreate={!!createSpace}
@@ -109,26 +120,39 @@ export const Sidebar = ({ openSpace }: { openSpace: string }) => {
                     onPin={() => setCollapsed(false)}
                 />
 
-                <div className="px-2 pt-2">
+                <div className="px-2 pt-2 space-y-px">
+                    <Link
+                        href={`/p/${projectId}`}
+                        aria-current={openSpace ? undefined : 'page'}
+                        className={cn(
+                            NAV_ITEM,
+                            openSpace
+                                ? NAV_ITEM_IDLE
+                                : 'bg-blue-100 text-blue-800',
+                        )}
+                    >
+                        <House className="w-4 h-4" aria-hidden="true" />
+                        Home
+                    </Link>
                     <button
                         type="button"
                         onClick={createSpace}
                         disabled={!createSpace}
-                        className="w-full px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 rounded-lg flex items-center gap-2"
+                        className={cn(NAV_ITEM, NAV_ITEM_IDLE)}
                     >
                         <Plus className="w-4 h-4" aria-hidden="true" />
                         New Space
                     </button>
                 </div>
 
-                {!userDoc || !userProvider ? (
+                {!projectDoc || !projectSynced ? (
                     <div className="flex-1 p-4 text-gray-400 text-sm">
                         Loading...
                     </div>
                 ) : (
                     <SpaceList
-                        doc={userDoc}
-                        provider={userProvider}
+                        projectId={projectId}
+                        doc={projectDoc}
                         openSpace={openSpace}
                     />
                 )}
@@ -162,15 +186,9 @@ function SidebarHeader({
     const label = isOverlay ? 'Keep sidebar open' : 'Collapse sidebar';
     return (
         <div className="h-14 shrink-0 px-3 border-b border-gray-200 flex items-center justify-between">
-            <h1 className="text-lg font-semibold text-gray-800">
-                <Link
-                    href="/"
-                    className="rounded hover:text-gray-950"
-                    title="All spaces"
-                >
-                    Figments
-                </Link>
-            </h1>
+            <div className="flex-1 min-w-0 -ml-1 mr-2">
+                <ProjectSwitcher />
+            </div>
             <button
                 type="button"
                 onClick={isOverlay ? onPin : onCollapse}
@@ -193,6 +211,7 @@ function SidebarHeader({
  * collapsed.
  */
 function SidebarRail({
+    projectId,
     inert,
     displayName,
     canCreate,
@@ -202,6 +221,7 @@ function SidebarRail({
     onPeekStart,
     onPeekCancel,
 }: {
+    projectId: string;
     inert: boolean;
     displayName: string;
     canCreate: boolean;
@@ -227,24 +247,24 @@ function SidebarRail({
                     <PanelLeftOpen className="w-5 h-5" aria-hidden="true" />
                 </button>
             </div>
+            <Link
+                href={`/p/${projectId}`}
+                className={cn(ICON_BUTTON, 'mt-2')}
+                aria-label="Home"
+                title="Home"
+            >
+                <House className="w-5 h-5" aria-hidden="true" />
+            </Link>
             <button
                 type="button"
                 onClick={onCreateSpace}
                 disabled={!canCreate}
-                className={cn(ICON_BUTTON, 'mt-2')}
+                className={cn(ICON_BUTTON, 'mt-1')}
                 aria-label="New space"
                 title="New space"
             >
                 <Plus className="w-5 h-5" aria-hidden="true" />
             </button>
-            <Link
-                href="/"
-                className={cn(ICON_BUTTON, 'mt-1')}
-                aria-label="All spaces"
-                title="All spaces"
-            >
-                <LayoutGrid className="w-5 h-5" aria-hidden="true" />
-            </Link>
             {/* Empty area reveals the sidebar on hover */}
             {/* biome-ignore lint/a11y/noStaticElementInteractions: Hover detection for peeking */}
             <div
@@ -266,16 +286,16 @@ function SidebarRail({
 }
 
 function SpaceList({
+    projectId,
     doc,
-    provider,
     openSpace,
 }: {
+    projectId: string;
     doc: Y.Doc;
-    provider: HocuspocusProvider;
     openSpace: string;
 }) {
     const spaces = useQuery(doc, SpaceTable, () => any(), [], 'content');
-    const actions = useSpaceActions(doc, provider, openSpace);
+    const actions = useSpaceActions(doc, openSpace);
 
     const openTitle = spaces.find((space) => space.key === openSpace)?.title;
     useEffect(() => {
@@ -309,6 +329,7 @@ function SpaceList({
                                     />
                                 ) : (
                                     <SpaceItem
+                                        projectId={projectId}
                                         space={space}
                                         active={space.key === openSpace}
                                         onRename={() =>
@@ -330,11 +351,13 @@ function SpaceList({
 }
 
 function SpaceItem({
+    projectId,
     space,
     active,
     onRename,
     onDelete,
 }: {
+    projectId: string;
     space: SpaceRow;
     active: boolean;
     onRename: () => void;
@@ -353,7 +376,7 @@ function SpaceItem({
             }}
         >
             <Link
-                href={`/space/${space.key}`}
+                href={`/p/${projectId}/space/${space.key}`}
                 title={title}
                 aria-current={active ? 'page' : undefined}
                 className={cn(

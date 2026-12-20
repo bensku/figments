@@ -3,7 +3,7 @@ import type { Persona } from '@/tables/persona';
 import { SPACING } from '../styles';
 import { PersonaCard, type PersonaSource } from './persona-card';
 
-type ViewType = 'space' | 'user';
+type ViewType = 'space' | 'project';
 
 const sortByTitle = (a: Persona, b: Persona) => a.title.localeCompare(b.title);
 
@@ -11,15 +11,15 @@ interface PersonaListProps {
     view: ViewType;
     personaType: 'preset' | 'agent';
     instancePersonas: Persona[];
-    userPersonas: Persona[];
+    projectPersonas: Persona[];
     spacePersonas?: Persona[];
-    syncedUserPersonaKeys?: Set<string>;
-    outdatedUserPersonaKeys?: Set<string>;
+    syncedProjectPersonaKeys?: Set<string>;
+    outdatedProjectPersonaKeys?: Set<string>;
     /** Whether a space is available for importing personas to */
     hasSpace?: boolean;
     onView: (persona: Persona, source: PersonaSource) => void;
-    onEdit: (persona: Persona, source: 'user' | 'space') => void;
-    onDelete: (personaKey: string, source: 'user' | 'space') => void;
+    onEdit: (persona: Persona, source: 'project' | 'space') => void;
+    onDelete: (personaKey: string, source: 'project' | 'space') => void;
     onClone: (persona: Persona) => void;
     onImport: (persona: Persona) => void;
 }
@@ -28,10 +28,10 @@ export function PersonaList({
     view,
     personaType,
     instancePersonas: allInstancePersonas,
-    userPersonas: allUserPersonas,
+    projectPersonas: allProjectPersonas,
     spacePersonas: allSpacePersonas = [],
-    syncedUserPersonaKeys = new Set(),
-    outdatedUserPersonaKeys = new Set(),
+    syncedProjectPersonaKeys = new Set(),
+    outdatedProjectPersonaKeys = new Set(),
     hasSpace = true,
     onView,
     onEdit,
@@ -43,7 +43,7 @@ export function PersonaList({
         personas.filter((p) => (p.type ?? 'preset') === personaType);
 
     const instancePersonas = filterByType(allInstancePersonas);
-    const userPersonas = filterByType(allUserPersonas);
+    const projectPersonas = filterByType(allProjectPersonas);
     const spacePersonas = filterByType(allSpacePersonas);
 
     const typeLabel = personaType === 'agent' ? 'agents' : 'presets';
@@ -51,14 +51,14 @@ export function PersonaList({
     // View-aware empty check
     const isSpaceViewEmpty =
         spacePersonas.length === 0 &&
-        userPersonas.filter((p) => syncedUserPersonaKeys.has(p.key)).length ===
-            0 &&
+        projectPersonas.filter((p) => syncedProjectPersonaKeys.has(p.key))
+            .length === 0 &&
         instancePersonas.length === 0;
 
-    const isUserViewEmpty =
-        userPersonas.length === 0 && instancePersonas.length === 0;
+    const isProjectViewEmpty =
+        projectPersonas.length === 0 && instancePersonas.length === 0;
 
-    const isEmpty = view === 'space' ? isSpaceViewEmpty : isUserViewEmpty;
+    const isEmpty = view === 'space' ? isSpaceViewEmpty : isProjectViewEmpty;
 
     if (isEmpty) {
         return (
@@ -72,7 +72,7 @@ export function PersonaList({
                 <p className="text-sm">
                     {view === 'space'
                         ? `No ${typeLabel} in this space`
-                        : `No user ${typeLabel} yet`}
+                        : `No project ${typeLabel} yet`}
                 </p>
                 <p className="text-xs text-gray-400 mt-1">
                     Create a new {personaType} to get started
@@ -88,7 +88,7 @@ export function PersonaList({
             >
                 {spacePersonas
                     .filter(
-                        (persona) => !syncedUserPersonaKeys.has(persona.key),
+                        (persona) => !syncedProjectPersonaKeys.has(persona.key),
                     )
                     .sort(sortByTitle)
                     .map((persona) => (
@@ -101,11 +101,13 @@ export function PersonaList({
                             onClone={() => onClone(persona)}
                         />
                     ))}
-                {userPersonas
-                    .filter((persona) => syncedUserPersonaKeys.has(persona.key))
+                {projectPersonas
+                    .filter((persona) =>
+                        syncedProjectPersonaKeys.has(persona.key),
+                    )
                     .sort(sortByTitle)
                     .map((persona) => {
-                        const isOutdated = outdatedUserPersonaKeys.has(
+                        const isOutdated = outdatedProjectPersonaKeys.has(
                             persona.key,
                         );
                         // Show import if outdated and no auto-sync
@@ -117,8 +119,8 @@ export function PersonaList({
                             <PersonaCard
                                 key={persona.key}
                                 persona={persona}
-                                source="user"
-                                onEdit={() => onEdit(persona, 'user')}
+                                source="project"
+                                onEdit={() => onEdit(persona, 'project')}
                                 onClone={() => onClone(persona)}
                                 onImport={() => onImport(persona)}
                                 onDelete={
@@ -145,12 +147,12 @@ export function PersonaList({
         );
     }
 
-    // User view
+    // Project view
     return (
         <div className={`${SPACING.SECTION_GAP_SM} ${SPACING.CONTENT} w-full`}>
-            {[...userPersonas].sort(sortByTitle).map((persona) => {
-                const isSynced = syncedUserPersonaKeys.has(persona.key);
-                const isOutdated = outdatedUserPersonaKeys.has(persona.key);
+            {[...projectPersonas].sort(sortByTitle).map((persona) => {
+                const isSynced = syncedProjectPersonaKeys.has(persona.key);
+                const isOutdated = outdatedProjectPersonaKeys.has(persona.key);
                 // Show import if space available and (not synced, or outdated without auto-sync)
                 const canImport =
                     hasSpace &&
@@ -159,9 +161,9 @@ export function PersonaList({
                     <PersonaCard
                         key={persona.key}
                         persona={persona}
-                        source="user"
-                        onEdit={() => onEdit(persona, 'user')}
-                        onDelete={() => onDelete(persona.key, 'user')}
+                        source="project"
+                        onEdit={() => onEdit(persona, 'project')}
+                        onDelete={() => onDelete(persona.key, 'project')}
                         onClone={() => onClone(persona)}
                         onImport={() => onImport(persona)}
                         isSyncedToSpace={hasSpace && isSynced}

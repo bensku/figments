@@ -12,7 +12,15 @@ import { createHocuspocusConnection } from '@/sync/hocuspocus';
 interface UserContextValue {
     userId: string;
     displayName: string;
+    /**
+     * Id of user's default project, which always exists.
+     */
+    defaultProject: string;
     userDoc: Y.Doc | null;
+    /**
+     * Whether userDoc has been loaded from server.
+     */
+    userSynced: boolean;
     /**
      * Connection of userDoc, for sending messages to server.
      */
@@ -24,22 +32,27 @@ const UserContext = createContext<UserContextValue | null>(null);
 interface UserProviderProps {
     userId: string;
     displayName: string;
+    defaultProject: string;
     children: ReactNode;
 }
 
 export function UserProvider({
     userId,
     displayName,
+    defaultProject,
     children,
 }: UserProviderProps) {
     const [userDoc, setUserDoc] = useState<Y.Doc | null>(null);
+    const [userSynced, setUserSynced] = useState(false);
     const [userProvider, setUserProvider] = useState<HocuspocusProvider | null>(
         null,
     );
 
     useEffect(() => {
+        setUserSynced(false);
         const connection = createHocuspocusConnection({
             name: `${userId}/config`,
+            onSynced: () => setUserSynced(true),
         });
         setUserDoc(connection.doc);
         setUserProvider(connection.provider);
@@ -49,7 +62,14 @@ export function UserProvider({
 
     return (
         <UserContext.Provider
-            value={{ userId, displayName, userDoc, userProvider }}
+            value={{
+                userId,
+                displayName,
+                defaultProject,
+                userDoc,
+                userSynced,
+                userProvider,
+            }}
         >
             {children}
         </UserContext.Provider>

@@ -15,12 +15,12 @@ import { usePersonaActions } from './hooks';
 import type { PersonaSource } from './persona-card';
 import { PersonaList } from './persona-list';
 
-type ViewType = 'space' | 'user';
+type ViewType = 'space' | 'project';
 type EditorState =
     | { mode: 'list' }
     | { mode: 'view'; persona: Persona; source: PersonaSource }
-    | { mode: 'create'; target: 'user' | 'space'; persona?: Persona }
-    | { mode: 'edit'; persona: Persona; target: 'user' | 'space' };
+    | { mode: 'create'; target: 'project' | 'space'; persona?: Persona }
+    | { mode: 'edit'; persona: Persona; target: 'project' | 'space' };
 
 export interface PersonaEditorProps {
     activeView: ViewType;
@@ -28,7 +28,7 @@ export interface PersonaEditorProps {
     personaType?: 'preset' | 'agent';
     isOpen: boolean;
     spaceDoc: Y.Doc | null;
-    userDoc: Y.Doc;
+    projectDoc: Y.Doc;
     instancePersonas: Persona[];
     models: Model[];
     tools: ToolMeta[];
@@ -57,7 +57,7 @@ export function PersonaEditor({
     personaType = 'preset',
     isOpen,
     spaceDoc,
-    userDoc,
+    projectDoc,
     instancePersonas,
     models,
     tools,
@@ -76,9 +76,9 @@ export function PersonaEditor({
             hasSpace
                 ? [
                       { id: 'space', label: 'Space' },
-                      { id: 'user', label: 'User' },
+                      { id: 'project', label: 'Project' },
                   ]
-                : [{ id: 'user', label: 'User' }],
+                : [{ id: 'project', label: 'Project' }],
         [hasSpace],
     );
 
@@ -112,10 +112,10 @@ export function PersonaEditor({
     }, [isOpen, openPersona]);
 
     // Query personas from each source
-    // Note: React hooks must be called unconditionally, so we query userDoc as
+    // Note: React hooks must be called unconditionally, so we query projectDoc as
     // fallback when spaceDoc is null. The result is discarded in that case.
     const spacePersonasQuery = useQuery(
-        spaceDoc ?? userDoc,
+        spaceDoc ?? projectDoc,
         PersonaTable,
         () => any(),
         [],
@@ -123,8 +123,8 @@ export function PersonaEditor({
     );
     const spacePersonas = spaceDoc ? spacePersonasQuery : [];
 
-    const userPersonas = useQuery(
-        userDoc,
+    const projectPersonas = useQuery(
+        projectDoc,
         PersonaTable,
         () => any(),
         [],
@@ -132,29 +132,34 @@ export function PersonaEditor({
     );
 
     // Compute which user personas are synced to space and which are outdated
-    const { syncedUserPersonaKeys, outdatedUserPersonaKeys } = useMemo(() => {
-        const spacePersonaMap = new Map(spacePersonas.map((p) => [p.key, p]));
-        const synced = new Set<string>();
-        const outdated = new Set<string>();
+    const { syncedProjectPersonaKeys, outdatedProjectPersonaKeys } =
+        useMemo(() => {
+            const spacePersonaMap = new Map(
+                spacePersonas.map((p) => [p.key, p]),
+            );
+            const synced = new Set<string>();
+            const outdated = new Set<string>();
 
-        for (const userPersona of userPersonas) {
-            const spacePersona = spacePersonaMap.get(userPersona.key);
-            if (spacePersona) {
-                synced.add(userPersona.key);
-                // Compare content (excluding importByDefault which is user-only)
-                const { importByDefault: _u, ...userContent } = userPersona;
-                const { importByDefault: _s, ...spaceContent } = spacePersona;
-                if (!deepEqual(userContent, spaceContent)) {
-                    outdated.add(userPersona.key);
+            for (const projectPersona of projectPersonas) {
+                const spacePersona = spacePersonaMap.get(projectPersona.key);
+                if (spacePersona) {
+                    synced.add(projectPersona.key);
+                    // Compare content (excluding importByDefault which is project-only)
+                    const { importByDefault: _u, ...projectContent } =
+                        projectPersona;
+                    const { importByDefault: _s, ...spaceContent } =
+                        spacePersona;
+                    if (!deepEqual(projectContent, spaceContent)) {
+                        outdated.add(projectPersona.key);
+                    }
                 }
             }
-        }
 
-        return {
-            syncedUserPersonaKeys: synced,
-            outdatedUserPersonaKeys: outdated,
-        };
-    }, [spacePersonas, userPersonas]);
+            return {
+                syncedProjectPersonaKeys: synced,
+                outdatedProjectPersonaKeys: outdated,
+            };
+        }, [spacePersonas, projectPersonas]);
 
     // Collect all agent personas for the agent picker (used when editing presets)
     const availableAgents = useMemo(() => {
@@ -165,15 +170,15 @@ export function PersonaEditor({
         for (const p of spacePersonas) {
             if ((p.type ?? 'preset') === 'agent') byKey.set(p.key, p);
         }
-        for (const p of userPersonas) {
+        for (const p of projectPersonas) {
             if ((p.type ?? 'preset') === 'agent') byKey.set(p.key, p);
         }
         return [...byKey.values()];
-    }, [instancePersonas, spacePersonas, userPersonas]);
+    }, [instancePersonas, spacePersonas, projectPersonas]);
 
     const typeLabel = personaType === 'agent' ? 'Agent' : 'Preset';
 
-    const actions = usePersonaActions({ userDoc, spaceDoc });
+    const actions = usePersonaActions({ projectDoc, spaceDoc });
 
     const handleTabChange = (tabId: string) => {
         onViewChange(tabId as ViewType);
@@ -184,23 +189,23 @@ export function PersonaEditor({
         setEditorState({ mode: 'view', persona, source });
     };
 
-    const handleEdit = (persona: Persona, target: 'user' | 'space') => {
+    const handleEdit = (persona: Persona, target: 'project' | 'space') => {
         setEditorState({ mode: 'edit', persona, target });
     };
 
     const handleCreate = () => {
         // Only create in space if space is available and in space view
-        const target = activeView === 'space' && hasSpace ? 'space' : 'user';
+        const target = activeView === 'space' && hasSpace ? 'space' : 'project';
         setEditorState({ mode: 'create', target });
     };
 
-    const handleDelete = (personaKey: string, source: 'user' | 'space') => {
+    const handleDelete = (personaKey: string, source: 'project' | 'space') => {
         actions.deletePersonaAction(personaKey, source);
     };
 
     const handleClone = (persona: Persona) => {
-        // In space view, clone to space; in user view, clone to user
-        const target = activeView === 'space' ? 'space' : 'user';
+        // In space view, clone to space; in project view, clone to project
+        const target = activeView === 'space' ? 'space' : 'project';
         actions.clonePersona(persona, target);
     };
 
@@ -241,7 +246,9 @@ export function PersonaEditor({
                             models={models}
                             tools={tools}
                             availableAgents={availableAgents}
-                            showImportByDefault={editorState.source === 'user'}
+                            showImportByDefault={
+                                editorState.source === 'project'
+                            }
                         />
                     </div>
                 );
@@ -253,7 +260,7 @@ export function PersonaEditor({
                             title={
                                 editorState.persona
                                     ? `Copy ${typeLabel} to Space`
-                                    : `Create ${editorState.target === 'user' ? 'User' : 'Space'} ${typeLabel}`
+                                    : `Create ${editorState.target === 'project' ? 'Project' : 'Space'} ${typeLabel}`
                             }
                             onBack={handleCancel}
                         />
@@ -266,7 +273,9 @@ export function PersonaEditor({
                             availableAgents={availableAgents}
                             onSave={handleSave}
                             onCancel={handleCancel}
-                            showImportByDefault={editorState.target === 'user'}
+                            showImportByDefault={
+                                editorState.target === 'project'
+                            }
                         />
                     </div>
                 );
@@ -287,7 +296,9 @@ export function PersonaEditor({
                             availableAgents={availableAgents}
                             onSave={handleSave}
                             onCancel={handleCancel}
-                            showImportByDefault={editorState.target === 'user'}
+                            showImportByDefault={
+                                editorState.target === 'project'
+                            }
                         />
                     </div>
                 );
@@ -313,11 +324,13 @@ export function PersonaEditor({
                                 view={activeView}
                                 personaType={personaType}
                                 instancePersonas={instancePersonas}
-                                userPersonas={userPersonas}
+                                projectPersonas={projectPersonas}
                                 spacePersonas={spacePersonas}
-                                syncedUserPersonaKeys={syncedUserPersonaKeys}
-                                outdatedUserPersonaKeys={
-                                    outdatedUserPersonaKeys
+                                syncedProjectPersonaKeys={
+                                    syncedProjectPersonaKeys
+                                }
+                                outdatedProjectPersonaKeys={
+                                    outdatedProjectPersonaKeys
                                 }
                                 hasSpace={hasSpace}
                                 onView={handleView}

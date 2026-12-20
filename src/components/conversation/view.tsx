@@ -82,7 +82,7 @@ export function ConversationView({
     const [shareOpen, setShareOpen] = useState(false);
     const [settingsDefaultTab, setSettingsDefaultTab] =
         useState<SettingsTab>('general');
-    const { readOnly } = useSpace();
+    const { readOnly, spaceId } = useSpace();
 
     const openSettings = (tab: SettingsTab) => {
         setSettingsDefaultTab(tab);
@@ -153,8 +153,9 @@ export function ConversationView({
                 />
             )}
 
-            {user && shareOpen && (
+            {user && shareOpen && spaceId && (
                 <ShareDialog
+                    spaceId={spaceId}
                     isOpen={shareOpen}
                     onClose={() => setShareOpen(false)}
                 />

@@ -20,13 +20,29 @@ export interface BlobStorage {
     deleteDir(path: string): Promise<void>;
 }
 
+/**
+ * Checks whether an error from Bun's S3 client means that the object does
+ * not exist. Other errors, e.g. denied access, must not be mistaken for that.
+ */
+function isMissingKey(e: unknown): boolean {
+    return (
+        e instanceof Error &&
+        e.name === 'S3Error' &&
+        (e as Error & { code?: unknown }).code === 'NoSuchKey'
+    );
+}
+
 class S3BlobStorage implements BlobStorage {
     async read(path: string): Promise<ArrayBuffer | null> {
-        const file = Bun.s3.file(path);
-        if (await file.exists()) {
-            return file.arrayBuffer();
+        // One GET, instead of checking existence with HEAD first
+        try {
+            return await Bun.s3.file(path).arrayBuffer();
+        } catch (e) {
+            if (isMissingKey(e)) {
+                return null;
+            }
+            throw e;
         }
-        return null;
     }
     async write(
         path: string,

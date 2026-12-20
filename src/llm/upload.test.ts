@@ -1,13 +1,7 @@
-import { expect, mock, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import type { Sandbox } from '@/sandbox/api';
-
-// Attachments are in blob storage, which tests don't have
-mock.module('./attachment', () => ({
-    loadAttachment: async (_user: string, _space: string, id: string) =>
-        new TextEncoder().encode(`content of ${id}`).buffer,
-}));
-
-const { installUploads, uploadPaths } = await import('./upload');
+import { saveAttachment } from './attachment';
+import { installUploads, uploadPaths } from './upload';
 
 test('chooses unique, safe paths for uploads', () => {
     expect(
@@ -73,6 +67,18 @@ function fakeSandbox(files: Record<string, string>): Sandbox {
 }
 
 test('installs uploads without replacing files in sandbox', async () => {
+    // Tests have blob storage of their own; see src/test/preload.ts
+    const projectId = crypto.randomUUID();
+    const spaceId = crypto.randomUUID();
+    const save = (content: string) =>
+        saveAttachment(
+            projectId,
+            spaceId,
+            'text/csv',
+            new TextEncoder().encode(content),
+        );
+    const a = await save('content of a');
+    const b = await save('content of b');
     const file = (attachmentId: string, filename: string) => ({
         attachmentId,
         filename,
@@ -81,22 +87,22 @@ test('installs uploads without replacing files in sandbox', async () => {
     // Model created data.csv before user attached a file with that name
     const files: Record<string, string> = { '/uploads/data.csv': 'model' };
     const sandbox = fakeSandbox(files);
-    const first = await installUploads(sandbox, 'user', 'space', [
-        file('a', 'data.csv'),
+    const first = await installUploads(sandbox, projectId, spaceId, [
+        file(a, 'data.csv'),
     ]);
-    expect(first.get('a')?.path).toBe('/uploads/data-2.csv');
+    expect(first.get(a)?.path).toBe('/uploads/data-2.csv');
     expect(files['/uploads/data.csv']).toBe('model');
     expect(files['/uploads/data-2.csv']).toBe('content of a');
 
     // Paths don't change when conversation continues, and files that
     // sandbox already has are left as they are
     files['/uploads/data-2.csv'] = 'edited';
-    const second = await installUploads(sandbox, 'user', 'space', [
-        file('a', 'data.csv'),
-        file('b', 'data.csv'),
+    const second = await installUploads(sandbox, projectId, spaceId, [
+        file(a, 'data.csv'),
+        file(b, 'data.csv'),
     ]);
-    expect(second.get('a')?.path).toBe('/uploads/data-2.csv');
-    expect(second.get('b')?.path).toBe('/uploads/data-3.csv');
+    expect(second.get(a)?.path).toBe('/uploads/data-2.csv');
+    expect(second.get(b)?.path).toBe('/uploads/data-3.csv');
     expect(files['/uploads/data-2.csv']).toBe('edited');
     expect(files['/uploads/data-3.csv']).toBe('content of b');
 });

@@ -1,20 +1,24 @@
 import { checkAccess } from '@/auth/acl';
-import { requireUser } from '@/auth/hook';
+import { loadProjectAcls, requireUser } from '@/auth/hook';
+import { validateSpaceId } from '@/auth/project';
 import { validateId } from '@/auth/user';
 import { loadAttachment, saveAttachment } from '@/llm/attachment';
 import { isInlineMediaType, normalizeMediaType } from '@/utils/media-type';
+import { api } from './http';
 import { router } from './router';
 
 export const attachmentRoutes = router({
     // Serve uploaded attachments
-    '/api/attachment/:spaceId/:id': async (req) => {
-        const session = await requireUser(req);
-        const spaceId = validateId(req.params.spaceId, 'space id');
+    '/api/attachment/:projectId/:spaceId/:id': api(async (req) => {
+        const projectId = validateId(req.params.projectId, 'project id');
+        const spaceId = validateSpaceId(req.params.spaceId);
         const attachmentId = validateId(req.params.id, 'attachment id');
+        const session = await requireUser(req);
+        await loadProjectAcls(session, projectId);
         checkAccess(session, [
             {
                 type: 'read-upload',
-                resource: `${session.user.id}/${spaceId}/${attachmentId}`,
+                resource: `${projectId}/${spaceId}/${attachmentId}`,
             },
         ]);
 
@@ -23,7 +27,7 @@ export const attachmentRoutes = router({
         // y-query data describes what type this is
         const mimeType = normalizeMediaType(url.searchParams.get('type'));
         const content = await loadAttachment(
-            session.user.id,
+            projectId,
             spaceId,
             attachmentId,
             mimeType,
@@ -50,33 +54,35 @@ export const attachmentRoutes = router({
                 'X-Content-Type-Options': 'nosniff',
             },
         });
-    },
+    }),
 
     // Allow attachment uploads!
-    '/api/attachment/:spaceId/upload': async (req) => {
-        const session = await requireUser(req);
-        const spaceId = validateId(req.params.spaceId, 'space id');
-        checkAccess(session, [
-            {
-                type: 'write-upload',
-                resource: `${session.user.id}/${spaceId}`,
-            },
-        ]);
+    '/api/attachment/:projectId/:spaceId/upload': {
+        POST: api(async (req) => {
+            const projectId = validateId(req.params.projectId, 'project id');
+            const spaceId = validateSpaceId(req.params.spaceId);
+            const session = await requireUser(req);
+            await loadProjectAcls(session, projectId);
+            checkAccess(session, [
+                {
+                    type: 'write-upload',
+                    resource: `${projectId}/${spaceId}`,
+                },
+            ]);
 
-        const formData = await req.formData();
-        const file = formData.get('file');
-        if (!file || typeof file === 'string') {
-            return Response.json({ error: 'missing file' }, { status: 400 });
-        }
-        // Any type is fine; what browsers may display is decided when serving
-        const mimeType = normalizeMediaType(file.type);
+            const formData = await req.formData();
+            const file = formData.get('file');
+            if (!file || typeof file === 'string') {
+                return Response.json(
+                    { error: 'missing file' },
+                    { status: 400 },
+                );
+            }
+            // Any type is fine; what browsers may display is decided when serving
+            const mimeType = normalizeMediaType(file.type);
 
-        const id = await saveAttachment(
-            session.user.id,
-            spaceId,
-            mimeType,
-            file,
-        );
-        return Response.json({ id });
+            const id = await saveAttachment(projectId, spaceId, mimeType, file);
+            return Response.json({ id });
+        }),
     },
 });

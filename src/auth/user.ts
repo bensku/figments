@@ -1,13 +1,49 @@
 import type { Action } from './acl';
+import type { ShareToken } from './project';
 
 export interface User {
     id: string;
     displayName: string;
 }
 
+/**
+ * User as server gives it to frontend.
+ */
+export interface UserInfo extends User {
+    /**
+     * Id of user's default project.
+     */
+    defaultProject: string;
+}
+
 export interface Session {
+    /**
+     * User whose session this is. With share links, the owner of the shared
+     * project; see shareLink.
+     */
     user: User;
+
+    /**
+     * What the session allows. Access to projects is added when they are
+     * opened; see loadProjectAccess().
+     */
     access: Action[];
+
+    /**
+     * Share link that this session is for, if any. Share links replace
+     * normal login, and they allow only what the link allows.
+     */
+    shareLink?: ShareToken;
+}
+
+/**
+ * Thrown when an id is missing or not valid.
+ */
+export class InvalidId extends Error {
+    constructor(message: string) {
+        super(message);
+        this.name = 'InvalidId';
+    }
 }
 
 /**
@@ -29,13 +65,13 @@ export function validateId(
     label: string,
 ): string {
     if (!id) {
-        throw new Error(`missing ${label}`);
+        throw new InvalidId(`missing ${label}`);
     }
     if (id === '.' || id === '..') {
-        throw new Error(`invalid ${label}`);
+        throw new InvalidId(`invalid ${label}`);
     }
     if (FORBIDDEN_ID_CHARS.some((ch) => id.includes(ch))) {
-        throw new Error(`invalid ${label}`);
+        throw new InvalidId(`invalid ${label}`);
     }
     return id;
 }

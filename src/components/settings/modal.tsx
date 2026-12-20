@@ -5,6 +5,7 @@ import {
 } from '@/components/settings/persona/editor';
 import { Modal } from '@/components/ui/modal';
 import { useInstance } from '@/context/instance';
+import { useOptionalProject } from '@/context/project';
 import { useSpace } from '@/context/space';
 import { useUser } from '@/context/user';
 import type { Persona } from '@/tables/persona';
@@ -31,12 +32,14 @@ export function SettingsModal({
     onPersonaSaved,
 }: SettingsModalProps) {
     const defaultTab = openPersona ? 'personas' : requestedTab;
-    const { userDoc, userProvider } = useUser();
+    const { userDoc } = useUser();
+    const project = useOptionalProject();
+    const projectDoc = project?.projectDoc ?? null;
     const { spaceDoc, spaceId } = useSpace();
     const { data: instance, loading: instanceLoading } = useInstance();
     const [activeTab, setActiveTab] = useState<SettingsTab>(defaultTab);
-    const defaultPersonaView = spaceDoc ? 'space' : 'user';
-    const [personaView, setPersonaView] = useState<'space' | 'user'>(
+    const defaultPersonaView = spaceDoc ? 'space' : 'project';
+    const [personaView, setPersonaView] = useState<'space' | 'project'>(
         defaultPersonaView,
     );
 
@@ -49,7 +52,7 @@ export function SettingsModal({
     }, [isOpen, defaultTab, defaultPersonaView]);
 
     const isUserReady = !instanceLoading && userDoc;
-    const showDeveloper = !!instance?.dev && !!spaceId && !!userProvider;
+    const showDeveloper = !!instance?.dev && !!spaceId && !!projectDoc;
     const tabs = showDeveloper
         ? [...TABS, { id: 'developer' as const, label: 'Developer' }]
         : TABS;
@@ -70,40 +73,47 @@ export function SettingsModal({
                         {activeTab === 'developer' &&
                             showDeveloper &&
                             spaceId &&
-                            userProvider && (
+                            projectDoc && (
                                 <DeveloperSettings
-                                    userDoc={userDoc}
-                                    userProvider={userProvider}
+                                    projectDoc={projectDoc}
                                     spaceId={spaceId}
                                 />
                             )}
-                        {(activeTab === 'personas' ||
-                            activeTab === 'agents') && (
-                            <div className="h-full w-full">
-                                <PersonaEditor
-                                    key={activeTab}
-                                    activeView={personaView}
-                                    onViewChange={setPersonaView}
-                                    personaType={
-                                        activeTab === 'agents'
-                                            ? 'agent'
-                                            : 'preset'
-                                    }
-                                    isOpen={isOpen}
-                                    spaceDoc={spaceDoc}
-                                    userDoc={userDoc}
-                                    instancePersonas={instance?.personas ?? []}
-                                    models={instance?.models ?? []}
-                                    tools={instance?.tools ?? []}
-                                    openPersona={
-                                        activeTab === 'personas'
-                                            ? openPersona
-                                            : undefined
-                                    }
-                                    onPersonaSaved={onPersonaSaved}
-                                />
-                            </div>
-                        )}
+                        {(activeTab === 'personas' || activeTab === 'agents') &&
+                            !projectDoc && (
+                                <div className="p-6 text-center text-gray-500">
+                                    Loading...
+                                </div>
+                            )}
+                        {(activeTab === 'personas' || activeTab === 'agents') &&
+                            projectDoc && (
+                                <div className="h-full w-full">
+                                    <PersonaEditor
+                                        key={activeTab}
+                                        activeView={personaView}
+                                        onViewChange={setPersonaView}
+                                        personaType={
+                                            activeTab === 'agents'
+                                                ? 'agent'
+                                                : 'preset'
+                                        }
+                                        isOpen={isOpen}
+                                        spaceDoc={spaceDoc}
+                                        projectDoc={projectDoc}
+                                        instancePersonas={
+                                            instance?.personas ?? []
+                                        }
+                                        models={instance?.models ?? []}
+                                        tools={instance?.tools ?? []}
+                                        openPersona={
+                                            activeTab === 'personas'
+                                                ? openPersona
+                                                : undefined
+                                        }
+                                        onPersonaSaved={onPersonaSaved}
+                                    />
+                                </div>
+                            )}
                     </div>
                 </div>
             ) : (

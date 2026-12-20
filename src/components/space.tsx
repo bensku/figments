@@ -7,8 +7,15 @@ interface SpaceProps {
 }
 
 export const Space = ({ initialFocusedNode, onFocusChange }: SpaceProps) => {
-    const { spaceDoc } = useSpace();
+    const { spaceDoc, denied } = useSpace();
 
+    if (denied) {
+        return (
+            <div className="h-full flex items-center justify-center text-gray-500">
+                This space doesn't exist anymore.
+            </div>
+        );
+    }
     if (!spaceDoc) {
         return (
             <div className="h-full flex items-center justify-center text-gray-500">

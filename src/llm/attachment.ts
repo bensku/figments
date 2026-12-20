@@ -8,22 +8,22 @@ import { isTextMediaType, normalizeMediaType } from '@/utils/media-type';
  * as; blob storage has no metadata to keep it in.
  */
 function blobPath(
-    userId: string,
+    projectId: string,
     spaceId: string,
     attachmentId: string,
     mimeType: string,
 ): string {
-    validateId(userId, 'user id');
+    validateId(projectId, 'project id');
     validateId(spaceId, 'space id');
     validateId(attachmentId, 'attachment id');
     // Normalized types have no characters that are unsafe in paths
-    return `uploads/${userId}/${spaceId}/${attachmentId}.${normalizeMediaType(mimeType)}`;
+    return `uploads/${projectId}/${spaceId}/${attachmentId}.${normalizeMediaType(mimeType)}`;
 }
 
 /**
  * Saves an attachment, e.g. one that user provided.
  * @param spaceId Space where the attachment is used.
- * @param userId Owner of the attachment.
+ * @param projectId Project that the space is in.
  * @param mimeType Media type of the data. Any type is allowed; it is
  * normalized, see normalizeMediaType().
  * @param data The actual data from e.g. form upload. Its type is not checked
@@ -31,19 +31,22 @@ function blobPath(
  * @returns Id of the attachment once it has been saved.
  */
 export async function saveAttachment(
-    userId: string,
+    projectId: string,
     spaceId: string,
     mimeType: string,
     data: File | Uint8Array,
 ) {
     const attachmentId = crypto.randomUUID();
-    await BLOBS.write(blobPath(userId, spaceId, attachmentId, mimeType), data);
+    await BLOBS.write(
+        blobPath(projectId, spaceId, attachmentId, mimeType),
+        data,
+    );
     return attachmentId;
 }
 
 /**
  * Loads a previously saved attachment to memory.
- * @param userId Owner of the attachment.
+ * @param projectId Project that the space is in.
  * @param spaceId Space where the attachment is used.
  * @param attachmentId Attachment id returned by saveAttachment(...)
  * @param mimeType Media type of the data. This must match the media type
@@ -51,12 +54,12 @@ export async function saveAttachment(
  * @returns Attachment content, or null if the attachment does not exist.
  */
 export async function loadAttachment(
-    userId: string,
+    projectId: string,
     spaceId: string,
     attachmentId: string,
     mimeType: string,
 ): Promise<ArrayBuffer | null> {
-    return BLOBS.read(blobPath(userId, spaceId, attachmentId, mimeType));
+    return BLOBS.read(blobPath(projectId, spaceId, attachmentId, mimeType));
 }
 
 export function tryConvertToText(
@@ -82,11 +85,11 @@ ${content}
 
 /**
  * Deletes all attachments of a space.
- * @param userId Owner of the attachments.
+ * @param projectId Project that the space is in.
  * @param spaceId Space where the attachments were used.
  */
-export async function deleteAttachments(userId: string, spaceId: string) {
-    validateId(userId, 'user id');
+export async function deleteAttachments(projectId: string, spaceId: string) {
+    validateId(projectId, 'project id');
     validateId(spaceId, 'space id');
-    await BLOBS.deleteDir(`uploads/${userId}/${spaceId}`);
+    await BLOBS.deleteDir(`uploads/${projectId}/${spaceId}`);
 }

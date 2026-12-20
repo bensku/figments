@@ -1,7 +1,7 @@
 import { and, any, eq, select } from '@bensku/y-query';
 import type * as Y from 'yjs';
 import { FragmentTable, NodeTable } from '@/tables/node';
-import type { SpaceDigest } from '@/tables/user';
+import type { SpaceDigest } from '@/tables/project';
 
 /*
  * Conversation tree of a space, as input for its digest.

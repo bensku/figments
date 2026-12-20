@@ -136,14 +136,14 @@ function truncateStart(text: string, maxBytes: number): string {
  * Uploads never replace other files, e.g. those that model has created;
  * they get another name instead.
  * @param sandbox Sandbox.
- * @param userId Owner of the attachments.
+ * @param projectId Project that the space is in.
  * @param spaceId Space where the attachments are used.
  * @param files Files that the sandbox should have, see conversationUploads().
  * @returns Uploads by attachment id, with their paths in this sandbox.
  */
 export async function installUploads(
     sandbox: Sandbox,
-    userId: string,
+    projectId: string,
     spaceId: string,
     files: UploadFile[],
 ): Promise<Map<string, Upload>> {
@@ -185,7 +185,7 @@ export async function installUploads(
     await Promise.all(
         missing.map(async (upload) => {
             const content = await loadAttachment(
-                userId,
+                projectId,
                 spaceId,
                 upload.attachmentId,
                 upload.mediaType,

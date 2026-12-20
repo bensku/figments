@@ -9,8 +9,8 @@ export * from './api';
  * Gets the owner that sandboxes of a space have, for
  * SandboxRuntime.deleteCheckpoints().
  */
-export function spaceSandboxOwner(userId: string, spaceId: string): string {
-    return `${userId}/${spaceId}`;
+export function spaceSandboxOwner(projectId: string, spaceId: string): string {
+    return `${projectId}/${spaceId}`;
 }
 
 /**

@@ -1,19 +1,21 @@
 import { any, type Row } from '@bensku/y-query';
-import { useQuery } from '@bensku/y-query-react';
-import type { HocuspocusProvider } from '@hocuspocus/provider';
+import { useQuery, useRow } from '@bensku/y-query-react';
 import { GitBranch, Plus, Search } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import type * as Y from 'yjs';
+import { projectName } from '@/components/project-switcher';
 import {
     RenameInput,
     SpaceActionsMenu,
     useSpaceActions,
 } from '@/components/space-actions';
+import { useProject } from '@/context/project';
 import { useUser } from '@/context/user';
 import { useCreateSpace } from '@/hooks/useCreateSpace';
-import { sendMessage } from '@/sync/hocuspocus';
-import { isDigestStale, SpaceTable, spaceActiveAt } from '@/tables/user';
+import { isDigestStale, SpaceTable, spaceActiveAt } from '@/tables/project';
+import { ProjectTable } from '@/tables/user';
+import { apiRequest } from '@/utils/api';
 import { cn } from '@/utils/cn';
 import { formatTimeAgo, groupByDate } from '@/utils/date-groups';
 
@@ -25,18 +27,19 @@ type SpaceRow = Row<typeof SpaceTable>;
 const CARD_THREADS = 3;
 
 /**
- * Home page for browsing all spaces of user.
+ * Home page for browsing all spaces of project.
  */
 export function Home() {
-    const { userDoc, userProvider } = useUser();
-    if (!userDoc || !userProvider) {
+    const { userDoc } = useUser();
+    const { projectDoc, projectSynced } = useProject();
+    if (!projectDoc || !projectSynced || !userDoc) {
         return (
             <div className="h-full flex items-center justify-center text-gray-400">
                 Loading...
             </div>
         );
     }
-    return <SpaceBrowser doc={userDoc} provider={userProvider} />;
+    return <SpaceBrowser doc={projectDoc} userDoc={userDoc} />;
 }
 
 function matchesFilter(space: SpaceRow, filter: string) {
@@ -51,16 +54,14 @@ function matchesFilter(space: SpaceRow, filter: string) {
     return texts.some((text) => text?.toLowerCase().includes(filter));
 }
 
-function SpaceBrowser({
-    doc,
-    provider,
-}: {
-    doc: Y.Doc;
-    provider: HocuspocusProvider;
-}) {
+function SpaceBrowser({ doc, userDoc }: { doc: Y.Doc; userDoc: Y.Doc }) {
+    const { projectId } = useProject();
+    const { defaultProject } = useUser();
+    // Name is in user's list of projects
+    const project = useRow(userDoc, ProjectTable, projectId, 'content');
     const spaces = useQuery(doc, SpaceTable, () => any(), [], 'content');
     const createSpace = useCreateSpace();
-    const actions = useSpaceActions(doc, provider);
+    const actions = useSpaceActions(doc);
     const [filter, setFilter] = useState('');
 
     const now = new Date();
@@ -72,10 +73,20 @@ function SpaceBrowser({
     return (
         <div className="h-full overflow-y-auto bg-white">
             <div className="max-w-5xl mx-auto px-6 lg:px-8 py-10">
-                <div className="flex flex-wrap items-center gap-3 mb-2">
-                    <h1 className="text-2xl font-semibold text-gray-900 mr-auto">
-                        Spaces
-                    </h1>
+                <div className="flex flex-wrap items-end gap-3 mb-2">
+                    <div className="mr-auto min-w-0">
+                        {/* Confirms which project is open, e.g. after switching */}
+                        <p className="text-sm font-medium text-gray-500 truncate">
+                            {projectName(
+                                projectId,
+                                project?.name,
+                                defaultProject,
+                            )}
+                        </p>
+                        <h1 className="text-2xl font-semibold text-gray-900">
+                            Home
+                        </h1>
+                    </div>
                     {spaces.length > 0 && (
                         <label className="relative">
                             <span className="sr-only">Filter spaces</span>
@@ -121,8 +132,8 @@ function SpaceBrowser({
                                 {group.items.map((space) => (
                                     <li key={space.key}>
                                         <SpaceCard
+                                            projectId={projectId}
                                             space={space}
-                                            provider={provider}
                                             now={now}
                                             renaming={
                                                 actions.renamingId === space.key
@@ -161,8 +172,8 @@ const requestedDigests = new Set<string>();
  */
 function useDigestRefresh(
     ref: React.RefObject<HTMLElement | null>,
+    projectId: string,
     space: SpaceRow,
-    provider: HocuspocusProvider,
 ) {
     const stale = isDigestStale(space);
     const requestKey = `${space.key}@${spaceActiveAt(space)}`;
@@ -175,28 +186,35 @@ function useDigestRefresh(
             if (entries.some((entry) => entry.isIntersecting)) {
                 observer.disconnect();
                 requestedDigests.add(requestKey);
-                sendMessage(provider, {
-                    type: 'refreshDigest',
-                    space: space.key,
-                });
+                apiRequest(
+                    'POST',
+                    `/api/projects/${projectId}/spaces/${space.key}/digest`,
+                ).catch((e) =>
+                    console.warn(
+                        'Refreshing digest of',
+                        space.key,
+                        'failed',
+                        e,
+                    ),
+                );
             }
         });
         observer.observe(element);
         return () => observer.disconnect();
-    }, [ref, stale, requestKey, provider, space.key]);
+    }, [ref, stale, requestKey, projectId, space.key]);
 }
 
 function SpaceCard({
+    projectId,
     space,
-    provider,
     now,
     renaming,
     onStartRename,
     onRename,
     onDelete,
 }: {
+    projectId: string;
     space: SpaceRow;
-    provider: HocuspocusProvider;
     now: Date;
     renaming: boolean;
     onStartRename: () => void;
@@ -204,7 +222,7 @@ function SpaceCard({
     onDelete: () => void;
 }) {
     const ref = useRef<HTMLElement>(null);
-    useDigestRefresh(ref, space, provider);
+    useDigestRefresh(ref, projectId, space);
     const [menuOpen, setMenuOpen] = useState(false);
     const title = space.title || 'Untitled space';
 
@@ -230,7 +248,7 @@ function SpaceCard({
                 <h3 className="pr-7 text-sm font-semibold text-gray-900 line-clamp-2">
                     {/* Covers the whole card, so that it can be clicked anywhere */}
                     <Link
-                        href={`/space/${space.key}`}
+                        href={`/p/${projectId}/space/${space.key}`}
                         className={cn(
                             'after:absolute after:inset-0 after:rounded-xl focus:outline-none',
                             !space.title && 'italic text-gray-500 font-medium',
@@ -265,7 +283,7 @@ function SpaceCard({
                     {threads.slice(0, CARD_THREADS).map((thread) => (
                         <li key={thread.node}>
                             <Link
-                                href={`/space/${space.key}/node/${thread.node}`}
+                                href={`/p/${projectId}/space/${space.key}/node/${thread.node}`}
                                 title={thread.summary}
                                 className="relative z-10 flex items-center gap-2 rounded-md px-1.5 py-0.5 text-sm text-gray-700 hover:bg-gray-100"
                             >

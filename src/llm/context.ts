@@ -18,7 +18,7 @@ import {
 import { UPLOAD_DIR, type Upload, uploadNote } from './upload';
 
 export async function loadContext(
-    userId: string,
+    projectId: string,
     spaceId: string,
     doc: Y.Doc,
     targetNode: Row<typeof NodeTable>,
@@ -65,7 +65,7 @@ export async function loadContext(
         fragments.sort((a, b) => a.offset - b.offset);
         futures.push(
             toMessages(
-                userId,
+                projectId,
                 spaceId,
                 node.role,
                 fragments,
@@ -90,7 +90,7 @@ export async function loadContext(
 }
 
 async function toMessages(
-    userId: string,
+    projectId: string,
     spaceId: string,
     creator: Row<typeof NodeTable>['role'],
     fragments: Row<typeof FragmentTable>[],
@@ -102,7 +102,7 @@ async function toMessages(
     // A fragment may become several parts, e.g. an image and where it is
     const allParts = (
         await Promise.all(
-            fragments.map((f) => toPart(userId, spaceId, f, model, uploads)),
+            fragments.map((f) => toPart(projectId, spaceId, f, model, uploads)),
         )
     ).flat();
     // Text parts may carry signatures tied to reasoning (e.g. Gemini thoughtSignature)
@@ -170,7 +170,7 @@ async function toMessages(
 }
 
 async function toPart(
-    userId: string,
+    projectId: string,
     spaceId: string,
     fragment: Row<typeof FragmentTable>,
     model: Model,
@@ -218,7 +218,7 @@ async function toPart(
                           viewableMediaTypes(model),
                           (file) =>
                               loadAttachment(
-                                  userId,
+                                  projectId,
                                   spaceId,
                                   file.attachmentId,
                                   file.mediaType,
@@ -245,7 +245,7 @@ async function toPart(
                     return note;
                 }
                 const image = await loadAttachment(
-                    userId,
+                    projectId,
                     spaceId,
                     data.attachmentId,
                     data.mediaType,
@@ -265,7 +265,7 @@ async function toPart(
             }
             // TODO optionally use presigned URLs to avoid downloading data in memory
             const content = await loadAttachment(
-                userId,
+                projectId,
                 spaceId,
                 data.attachmentId,
                 data.mediaType,

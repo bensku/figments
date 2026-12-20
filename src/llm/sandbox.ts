@@ -25,7 +25,7 @@ export async function newSandbox(
     doc: Y.Doc,
     typeId: string,
     node: Row<typeof NodeTable>,
-    userId: string,
+    projectId: string,
     spaceId: string,
 ): Promise<ActiveSandbox | undefined> {
     // Persona must still have a valid sandbox, even if we fork
@@ -46,7 +46,7 @@ export async function newSandbox(
     }
 
     // Checkpoints are deleted with the space, see deleteSpace()
-    const owner = spaceSandboxOwner(userId, spaceId);
+    const owner = spaceSandboxOwner(projectId, spaceId);
 
     // Create the sandbox!
     if (ancestorSandboxId) {

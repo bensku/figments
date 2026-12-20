@@ -14,6 +14,7 @@ import { Popover } from '@/components/ui/popover';
 import { VendorIcon } from '@/components/ui/vendor-icon';
 import type { FeatureConfig } from '@/config/schema';
 import { type Model, useOptionalInstance } from '@/context/instance';
+import { useOptionalProject } from '@/context/project';
 import { useOptionalUser } from '@/context/user';
 import type {
     PersonaWithSource,
@@ -25,7 +26,6 @@ import {
     PersonaSelectionTable,
     type PersonaSlot,
     PersonaTable,
-    selectionSlots,
 } from '@/tables/persona';
 import { cn } from '@/utils/cn';
 import { deepEqual } from '@/utils/equal';
@@ -37,16 +37,15 @@ const SELECTION_KEY = 'default-user';
  * are copied to it when they are first changed.
  */
 function usePersonaSlots(spaceDoc: Y.Doc, fallbackSlots: PersonaSlot[]) {
-    const userDoc = useOptionalUser()?.userDoc ?? null;
+    const projectDoc = useOptionalProject()?.projectDoc ?? null;
     const instancePersonas = useOptionalInstance()?.data?.personas;
 
     // Read from docs instead of rendered state, so that quick successive
     // changes don't each copy the persona
     const currentSlots = useCallback(
         () =>
-            selectionSlots(
-                getKey(spaceDoc, PersonaSelectionTable, SELECTION_KEY),
-            ) ?? fallbackSlots,
+            getKey(spaceDoc, PersonaSelectionTable, SELECTION_KEY)?.slots ??
+            fallbackSlots,
         [spaceDoc, fallbackSlots],
     );
 
@@ -62,23 +61,23 @@ function usePersonaSlots(spaceDoc: Y.Doc, fallbackSlots: PersonaSlot[]) {
     const addPersona = useCallback(
         ({ persona, source }: PersonaWithSource) => {
             if (
-                source === 'user' &&
-                userDoc &&
+                source === 'project' &&
+                projectDoc &&
                 !getKey(spaceDoc, PersonaTable, persona.key)
             ) {
-                // User presets must be in space for them to be usable
+                // Project presets must be in space for them to be usable
                 upsert(spaceDoc, PersonaTable, {
                     ...persona,
                     importByDefault: null,
                 });
-                importReferencedAgents(userDoc, spaceDoc, persona);
+                importReferencedAgents(projectDoc, spaceDoc, persona);
             }
             writeSlots([
                 ...currentSlots(),
                 { id: crypto.randomUUID(), personaId: persona.key },
             ]);
         },
-        [spaceDoc, userDoc, currentSlots, writeSlots],
+        [spaceDoc, projectDoc, currentSlots, writeSlots],
     );
 
     const removeSlot = useCallback(
@@ -104,8 +103,8 @@ function usePersonaSlots(spaceDoc: Y.Doc, fallbackSlots: PersonaSlot[]) {
                 return;
             }
             const spacePersona = getKey(spaceDoc, PersonaTable, slot.personaId);
-            const userPersona = userDoc
-                ? getKey(userDoc, PersonaTable, slot.personaId)
+            const projectPersona = projectDoc
+                ? getKey(projectDoc, PersonaTable, slot.personaId)
                 : null;
             const persona =
                 spacePersona ??
@@ -114,14 +113,14 @@ function usePersonaSlots(spaceDoc: Y.Doc, fallbackSlots: PersonaSlot[]) {
                 return;
             }
 
-            if (spacePersona && !userPersona) {
+            if (spacePersona && !projectPersona) {
                 // Space's own persona, can be edited in place
                 const updated = { ...spacePersona, ...changes };
                 if (!deepEqual(updated, spacePersona)) {
                     upsert(spaceDoc, PersonaTable, updated);
                 }
             } else {
-                // Instance and user personas are not editable here; copy
+                // Instance and project personas are not editable here; copy
                 const copy: Persona = {
                     ...persona,
                     ...changes,
@@ -132,13 +131,17 @@ function usePersonaSlots(spaceDoc: Y.Doc, fallbackSlots: PersonaSlot[]) {
                     return; // Nothing changed, don't copy yet
                 }
                 upsert(spaceDoc, PersonaTable, copy);
-                if (userDoc && userPersona) {
-                    importReferencedAgents(userDoc, spaceDoc, userPersona);
+                if (projectDoc && projectPersona) {
+                    importReferencedAgents(
+                        projectDoc,
+                        spaceDoc,
+                        projectPersona,
+                    );
                 }
                 setSlotPersona(slotId, copy.key);
             }
         },
-        [spaceDoc, userDoc, instancePersonas, currentSlots, setSlotPersona],
+        [spaceDoc, projectDoc, instancePersonas, currentSlots, setSlotPersona],
     );
 
     return { addPersona, removeSlot, setSlotPersona, editPersona };

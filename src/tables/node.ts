@@ -140,7 +140,7 @@ export const FragmentTable = table(
                  * its sandbox, not by the model itself: id of the model's
                  * call that ran the code. The model sees only what its code
                  * outputs, so these calls, and their results, are not part
-                 * of its context; they are stored for display.
+                 * of its context; they are only for display to user.
                  */
                 parent: z.string().optional(),
             }),

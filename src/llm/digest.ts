@@ -1,10 +1,11 @@
-import { getKey, type Row, update } from '@bensku/y-query';
+import { getKey, update } from '@bensku/y-query';
 import { generateText, Output } from 'ai';
 import z from 'zod';
+import { projectOwner } from '@/auth/project';
 import { CONFIG } from '@/config';
 import type { ModelPrivacy } from '@/config/schema';
 import { isDeleted, openDocServer, userMinPrivacy } from '@/sync/server';
-import { type SpaceDigest, SpaceTable } from '@/tables/user';
+import { isDigestStale, type SpaceDigest, SpaceTable } from '@/tables/project';
 import {
     fitTree,
     leafDigest,
@@ -80,8 +81,8 @@ async function summarizeSpace(
     if (nodes.length === 0) {
         return { digest: { threads: [] }, note: 'Space has no messages' };
     }
-    // If summarizer is unavailable, or user has not allowed it, digest
-    // without model is still better than nothing
+    // If summarizer is unavailable, or user has not allowed it
+    // digest without model is still better than nothing
     const model = MODEL_MAP.get(CONFIG.summarizer.model);
     if (!model) {
         return {
@@ -184,11 +185,11 @@ const RUNNING = new Map<string, boolean>();
 /**
  * Records that a space is active now. This also marks it as used; see
  * isSpaceUnused().
- * @param userId Owner of the space.
+ * @param projectId Project that the space is in.
  * @param spaceId Space id.
  */
-export async function recordActivity(userId: string, spaceId: string) {
-    await openDocServer(`${userId}/config`, async (doc) => {
+export async function recordActivity(projectId: string, spaceId: string) {
+    await openDocServer(`${projectId}/project`, async (doc) => {
         if (getKey(doc, SpaceTable, spaceId)) {
             update(doc, SpaceTable, { key: spaceId, lastActiveAt: Date.now() });
         }
@@ -198,33 +199,49 @@ export async function recordActivity(userId: string, spaceId: string) {
 /**
  * Records that a space was active, and updates its digest once it has been
  * idle for a while.
- * @param userId Owner of the space.
+ * @param projectId Project that the space is in.
  * @param spaceId Space id.
  */
-export async function spaceActivity(userId: string, spaceId: string) {
-    await recordActivity(userId, spaceId);
-    scheduleDigest(userId, spaceId, DIGEST_IDLE_DELAY);
+export async function spaceActivity(projectId: string, spaceId: string) {
+    await recordActivity(projectId, spaceId);
+    scheduleDigest(projectId, spaceId, DIGEST_IDLE_DELAY);
 }
 
 /**
  * Updates digest of a space after a delay. If an update is already
  * scheduled, it is postponed.
- * @param userId Owner of the space.
+ * @param projectId Project that the space is in.
  * @param spaceId Space id.
  * @param delay Delay in milliseconds.
  */
-export function scheduleDigest(userId: string, spaceId: string, delay = 0) {
-    const documentName = `${userId}/${spaceId}`;
+export function scheduleDigest(projectId: string, spaceId: string, delay = 0) {
+    const documentName = `${projectId}/${spaceId}`;
     clearTimeout(SCHEDULED.get(documentName));
     SCHEDULED.set(
         documentName,
         setTimeout(() => {
             SCHEDULED.delete(documentName);
-            updateDigest(userId, spaceId).catch((e) =>
+            updateDigest(projectId, spaceId).catch((e) =>
                 console.warn('Updating digest of', documentName, 'failed', e),
             );
         }, delay),
     );
+}
+
+/**
+ * Updates digest of a space soon, if it is missing or stale.
+ * @param projectId Project that the space is in.
+ * @param spaceId Space id.
+ */
+export async function refreshDigestIfStale(projectId: string, spaceId: string) {
+    let stale = false;
+    await openDocServer(`${projectId}/project`, async (doc) => {
+        const row = getKey(doc, SpaceTable, spaceId);
+        stale = !!row && isDigestStale(row);
+    });
+    if (stale) {
+        scheduleDigest(projectId, spaceId);
+    }
 }
 
 /**
@@ -236,23 +253,23 @@ export type DigestReport = Omit<SummaryResult, 'digest'> & {
 
 /**
  * Updates digest of a space immediately, for troubleshooting.
- * @param userId Owner of the space.
+ * @param projectId Project that the space is in.
  * @param spaceId Space id.
  */
 export async function summarizeNow(
-    userId: string,
+    projectId: string,
     spaceId: string,
 ): Promise<DigestReport> {
-    clearTimeout(SCHEDULED.get(`${userId}/${spaceId}`));
-    SCHEDULED.delete(`${userId}/${spaceId}`);
-    return await updateDigest(userId, spaceId);
+    clearTimeout(SCHEDULED.get(`${projectId}/${spaceId}`));
+    SCHEDULED.delete(`${projectId}/${spaceId}`);
+    return await updateDigest(projectId, spaceId);
 }
 
 async function updateDigest(
-    userId: string,
+    projectId: string,
     spaceId: string,
 ): Promise<DigestReport> {
-    const documentName = `${userId}/${spaceId}`;
+    const documentName = `${projectId}/${spaceId}`;
     if (RUNNING.has(documentName)) {
         RUNNING.set(documentName, true); // Run again once current one is done
         return { status: 'queued' };
@@ -263,16 +280,22 @@ async function updateDigest(
             return { status: 'missing' };
         }
         let exists = false;
-        await openDocServer(`${userId}/config`, async (doc) => {
+        await openDocServer(`${projectId}/project`, async (doc) => {
             exists = !!getKey(doc, SpaceTable, spaceId);
         });
         if (!exists) {
             return { status: 'missing' }; // Deleted, or never fully created
         }
 
+        const owner = await projectOwner(projectId);
+        if (!owner) {
+            return { status: 'missing' }; // Project was deleted
+        }
+
         // Anything that happens after this makes the digest stale
         const updatedAt = Date.now();
-        const minPrivacy = await userMinPrivacy(userId);
+        // Digests are for owner, so their obligations apply
+        const minPrivacy = await userMinPrivacy(owner);
         let nodes: TreeNode[] = [];
         await openDocServer(documentName, async (doc) => {
             nodes = readTree(doc);
@@ -286,7 +309,7 @@ async function updateDigest(
         }
 
         let retitled = false;
-        await openDocServer(`${userId}/config`, async (doc) => {
+        await openDocServer(`${projectId}/project`, async (doc) => {
             // Check title again; user may have renamed space meanwhile
             const row = getKey(doc, SpaceTable, spaceId);
             if (!row) {
@@ -311,7 +334,7 @@ async function updateDigest(
         const again = RUNNING.get(documentName);
         RUNNING.delete(documentName);
         if (again) {
-            scheduleDigest(userId, spaceId);
+            scheduleDigest(projectId, spaceId);
         }
     }
 }

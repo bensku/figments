@@ -20,7 +20,7 @@ import type { Sandbox } from '@/sandbox/api';
 import { sandboxAccessTools } from '@/sandbox/tool';
 import { openDocServer } from '@/sync/server';
 import { ChoiceTable, FragmentTable, NodeTable } from '@/tables/node';
-import { SpaceTable } from '@/tables/user';
+import { SpaceTable } from '@/tables/project';
 import {
     type Citation,
     extractDocumentCitation,
@@ -54,13 +54,9 @@ type FragmentRole = Row<typeof FragmentTable>['role'];
 
 /**
  * Generates content of a node.
- * @param minPrivacy Least private level of models that content of the space
- * may be sent to, or undefined if there is no requirement.
- * @param signal Stops the generation, e.g. if the space is deleted. Sandbox
- * is then not checkpointed.
  */
 export async function generateFragments(
-    userId: string,
+    projectId: string,
     doc: Y.Doc,
     node: Row<typeof NodeTable>,
     role: FragmentRole,
@@ -206,7 +202,7 @@ export async function generateFragments(
                 doc,
                 persona.sandbox,
                 node,
-                userId,
+                projectId,
                 spaceId,
             );
             if (!activeSandbox) {
@@ -225,7 +221,7 @@ export async function generateFragments(
             // Context tells model where files from user are
             uploads = await installUploads(
                 sandbox,
-                userId,
+                projectId,
                 spaceId,
                 conversationUploads(doc, node),
             );
@@ -284,7 +280,7 @@ export async function generateFragments(
                               mediaTypes,
                               save: (mediaType, data) =>
                                   saveAttachment(
-                                      userId,
+                                      projectId,
                                       spaceId,
                                       mediaType,
                                       data,
@@ -298,7 +294,7 @@ export async function generateFragments(
             writer.event('sandbox_ready');
         }
 
-        context = await loadContext(userId, spaceId, doc, node, model, {
+        context = await loadContext(projectId, spaceId, doc, node, model, {
             uploads,
         });
 
@@ -777,7 +773,7 @@ export async function generateFragments(
     ).finally(() => update(doc, NodeTable, { key: node.key, completed: true }));
     try {
         await finishNode(
-            userId,
+            projectId,
             spaceId,
             doc,
             node,
@@ -797,7 +793,7 @@ export async function generateFragments(
  * Generates what is shown with a completed node: reply choices and summary.
  */
 async function finishNode(
-    userId: string,
+    projectId: string,
     spaceId: string,
     doc: Y.Doc,
     node: Row<typeof NodeTable>,
@@ -810,12 +806,19 @@ async function finishNode(
     // Load context again, this time including the newly created message
     // TODO do not load context again; can be expensive if there are attachments!
     // FIXME if choice and summary models have different supported file types from main model, things break - badly
-    const fullContext = await loadContext(userId, spaceId, doc, node, model, {
-        includeTarget: true,
-        filterReasoning: true, // Unnecessary context bloat + probably unsupported to use reasoning across models
-        filterToolUse: true, // Summary/choices only need the final text, not intermediate tool calls
-        uploads,
-    });
+    const fullContext = await loadContext(
+        projectId,
+        spaceId,
+        doc,
+        node,
+        model,
+        {
+            includeTarget: true,
+            filterReasoning: true, // Unnecessary context bloat + probably unsupported to use reasoning across models
+            filterToolUse: true, // Summary/choices only need the final text, not intermediate tool calls
+            uploads,
+        },
+    );
 
     // Generate pre-determined choices
     if (!errored) {
@@ -826,7 +829,7 @@ async function finishNode(
     const summary = await generateSummary(doc, node, fullContext, minPrivacy);
     if (firstMessage && summary !== undefined) {
         // If this is possibly first LLM-generated message, use its summary as title
-        await openDocServer(`${userId}/config`, async (doc) => {
+        await openDocServer(`${projectId}/project`, async (doc) => {
             const row = getKey(doc, SpaceTable, spaceId);
             // Try to avoid overwriting user-written title
             // This might still happen due to race conditions, but that hopefully unlikely enough we don't need to care

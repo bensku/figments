@@ -3,16 +3,16 @@ import { useCallback } from 'react';
 import type * as Y from 'yjs';
 import {
     deletePersona,
+    importProjectPersonas,
     importReferencedAgents,
-    importUserPersonas,
     type Persona,
     PersonaTable,
 } from '@/tables/persona';
 
-type PersonaTarget = 'user' | 'space';
+type PersonaTarget = 'project' | 'space';
 
 interface UsePersonaActionsProps {
-    userDoc: Y.Doc | null;
+    projectDoc: Y.Doc | null;
     spaceDoc: Y.Doc | null;
 }
 
@@ -27,18 +27,18 @@ interface PersonaActions {
 }
 
 export function usePersonaActions({
-    userDoc,
+    projectDoc,
     spaceDoc,
 }: UsePersonaActionsProps): PersonaActions {
     // Helper to get doc for a target, returns null if not available
     const getDoc = useCallback(
         (target: PersonaTarget): Y.Doc | null => {
-            if (target === 'user') {
-                return userDoc ?? null;
+            if (target === 'project') {
+                return projectDoc ?? null;
             }
             return spaceDoc ?? null;
         },
-        [userDoc, spaceDoc],
+        [projectDoc, spaceDoc],
     );
 
     const createPersona = useCallback(
@@ -48,12 +48,12 @@ export function usePersonaActions({
 
             upsert(doc, PersonaTable, persona);
 
-            // If creating a user persona and space is available, sync to space
-            if (target === 'user' && userDoc && spaceDoc) {
-                importUserPersonas(userDoc, spaceDoc);
+            // If creating a project persona and space is available, sync to space
+            if (target === 'project' && projectDoc && spaceDoc) {
+                importProjectPersonas(projectDoc, spaceDoc);
             }
         },
-        [getDoc, userDoc, spaceDoc],
+        [getDoc, projectDoc, spaceDoc],
     );
 
     const updatePersona = useCallback(
@@ -63,12 +63,12 @@ export function usePersonaActions({
 
             upsert(doc, PersonaTable, persona);
 
-            // If updating a user persona and space is available, sync to space
-            if (target === 'user' && userDoc && spaceDoc) {
-                importUserPersonas(userDoc, spaceDoc);
+            // If updating a project persona and space is available, sync to space
+            if (target === 'project' && projectDoc && spaceDoc) {
+                importProjectPersonas(projectDoc, spaceDoc);
             }
         },
-        [getDoc, userDoc, spaceDoc],
+        [getDoc, projectDoc, spaceDoc],
     );
 
     const deletePersonaAction = useCallback(
@@ -92,7 +92,7 @@ export function usePersonaActions({
                 title: `${persona.title} (copy)`,
                 // Remove importByDefault when cloning to space
                 importByDefault:
-                    target === 'user' ? persona.importByDefault : null,
+                    target === 'project' ? persona.importByDefault : null,
             };
             upsert(doc, PersonaTable, clonedPersona);
         },
@@ -112,15 +112,15 @@ export function usePersonaActions({
             upsert(spaceDoc, PersonaTable, importedPersona);
 
             // Also import any agents this preset references
-            if (userDoc) {
-                importReferencedAgents(userDoc, spaceDoc, persona);
+            if (projectDoc) {
+                importReferencedAgents(projectDoc, spaceDoc, persona);
             }
         },
-        [userDoc, spaceDoc],
+        [projectDoc, spaceDoc],
     );
 
     return {
-        isReady: !!userDoc && !!spaceDoc,
+        isReady: !!projectDoc && !!spaceDoc,
         createPersona,
         updatePersona,
         deletePersonaAction,

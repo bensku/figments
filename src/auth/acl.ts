@@ -6,6 +6,9 @@ import type { Session } from './user';
 export type ActionType =
     | 'read-user'
     | 'write-user'
+    | 'read-project'
+    | 'write-project'
+    | 'admin-project'
     | 'read-space'
     | 'write-space'
     | 'read-upload'
@@ -14,6 +17,16 @@ export type ActionType =
 export interface Action {
     type: ActionType;
     resource: string;
+}
+
+/**
+ * Thrown when a session does not allow an action.
+ */
+export class AccessDenied extends Error {
+    constructor(message = 'policy does not allow access') {
+        super(message);
+        this.name = 'AccessDenied';
+    }
 }
 
 export function checkAccess(session: Session, actions: Action[]) {
@@ -30,8 +43,20 @@ export function checkAccess(session: Session, actions: Action[]) {
             }
         }
         if (!allowRequest) {
-            throw new Error(`policy does not allow access`);
+            throw new AccessDenied();
         }
     }
     // If we reach here, policy allows all of requested actions
+}
+
+/**
+ * Checks whether a session allows all of the actions.
+ */
+export function allows(session: Session, actions: Action[]): boolean {
+    try {
+        checkAccess(session, actions);
+        return true;
+    } catch (_e) {
+        return false;
+    }
 }

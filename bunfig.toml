@@ -7,3 +7,7 @@ env = "BUN_PUBLIC_*"
 # bun as one, which would put an older Bun in node_modules/.bin, and
 # package.json scripts would then run with it.
 peer = false
+
+[test]
+# Sets up config and storage of tests; see the file
+preload = ["./src/test/preload.ts"]

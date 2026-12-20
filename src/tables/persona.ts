@@ -16,8 +16,8 @@ import { deepEqual } from '@/utils/equal';
  * Persona is a configuration set for an LLM. This table contains user-defined
  * personas; they can also be configured in figments.toml on instance level.
  *
- * This table can be found on both user and space documents. Space personas are
- * what get actually used. User personas are imported on space creation
+ * This table can be found on both project and space documents. Space personas are
+ * what get actually used. Project personas are imported on space creation
  * (if this is enabled) or can be imported manually by user.
  */
 export const PersonaTable = table('personas', PersonaConfig);
@@ -47,66 +47,46 @@ export const PersonaSelectionTable = table(
         /**
          * Personas that reply to new messages, in order.
          */
-        slots: z.array(PersonaSlot).optional(),
-
-        /**
-         * Ids of personas that have been enabled.
-         * @deprecated Replaced by slots; only read when there are no slots.
-         */
-        personaIds: z.array(z.string()).optional(),
+        slots: z.array(PersonaSlot),
     }),
 );
-
-/**
- * Gets slots of a persona selection, or null if nothing has been selected yet.
- */
-export function selectionSlots(
-    selection: Row<typeof PersonaSelectionTable> | null,
-): PersonaSlot[] | null {
-    if (!selection) {
-        return null;
-    }
-    if (selection.slots) {
-        return selection.slots;
-    }
-    return (selection.personaIds ?? []).map((personaId) => ({
-        id: personaId, // Legacy selections can't have duplicates
-        personaId,
-    }));
-}
 
 export type Persona = Row<typeof PersonaTable>;
 
 /**
- * Syncs user personas with importByDefault flag set to a space.
+ * Syncs project personas with importByDefault flag set to a space.
  * Also imports any agents referenced by those presets.
- * @param userDb
- * @param spaceDb
+ * @param projectDb Project Y.Doc.
+ * @param spaceDb Space document.
  */
-export function importUserPersonas(userDb: Y.Doc, spaceDb: Y.Doc) {
-    const personas = select(userDb, PersonaTable, eq('importByDefault', true));
+export function importProjectPersonas(projectDb: Y.Doc, spaceDb: Y.Doc) {
+    const personas = select(
+        projectDb,
+        PersonaTable,
+        eq('importByDefault', true),
+    );
     for (const persona of personas) {
         // Avoid upserting if nothing has changed, it may still increase Yjs Doc size
         const targetPersona = getKey(spaceDb, PersonaTable, persona.key);
         if (!deepEqual(persona, targetPersona)) {
             upsert(spaceDb, PersonaTable, persona);
         }
-        importReferencedAgents(userDb, spaceDb, persona);
+        importReferencedAgents(projectDb, spaceDb, persona);
     }
 }
 
 /**
- * Imports agents referenced by a persona from the user doc to the space doc.
+ * Imports agents referenced by a persona from the project doc to the space doc.
  * This ensures presets work correctly even if their agents don't have
  * importByDefault set.
  */
 export function importReferencedAgents(
-    userDb: Y.Doc,
+    projectDb: Y.Doc,
     spaceDb: Y.Doc,
     persona: Persona,
 ) {
     for (const agentKey of persona.agents) {
-        const agent = getKey(userDb, PersonaTable, agentKey);
+        const agent = getKey(projectDb, PersonaTable, agentKey);
         if (!agent) continue;
         const existing = getKey(spaceDb, PersonaTable, agentKey);
         if (!deepEqual(agent, existing)) {
@@ -116,7 +96,7 @@ export function importReferencedAgents(
 }
 
 /**
- * Deletes a persona from a document (user or space).
+ * Deletes a persona from a document (project or space).
  * @param doc Database to operate on.
  * @param personaKey Key of the persona to delete.
  */

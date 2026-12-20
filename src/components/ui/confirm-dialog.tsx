@@ -8,6 +8,10 @@ interface ConfirmDialogProps {
     message: string;
     confirmLabel?: string;
     confirmVariant?: 'danger' | 'primary';
+    /**
+     * Label of cancel button, or null to leave the button out.
+     */
+    cancelLabel?: string | null;
 }
 
 export function ConfirmDialog({
@@ -18,6 +22,7 @@ export function ConfirmDialog({
     message,
     confirmLabel = 'Confirm',
     confirmVariant = 'danger',
+    cancelLabel = 'Cancel',
 }: ConfirmDialogProps) {
     const confirmButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -88,13 +93,15 @@ export function ConfirmDialog({
                     {message}
                 </p>
                 <div className="flex justify-end gap-3">
-                    <button
-                        type="button"
-                        onClick={onCancel}
-                        className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors"
-                    >
-                        Cancel
-                    </button>
+                    {cancelLabel !== null && (
+                        <button
+                            type="button"
+                            onClick={onCancel}
+                            className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors"
+                        >
+                            {cancelLabel}
+                        </button>
+                    )}
                     <button
                         ref={confirmButtonRef}
                         type="button"
@@ -106,5 +113,29 @@ export function ConfirmDialog({
                 </div>
             </div>
         </div>
+    );
+}
+
+/**
+ * Tells user that something they did failed.
+ */
+export function ErrorDialog({
+    message,
+    onClose,
+}: {
+    message: string;
+    onClose: () => void;
+}) {
+    return (
+        <ConfirmDialog
+            isOpen
+            onConfirm={onClose}
+            onCancel={onClose}
+            title="Something went wrong"
+            message={message}
+            confirmLabel="OK"
+            confirmVariant="primary"
+            cancelLabel={null}
+        />
     );
 }

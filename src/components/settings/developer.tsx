@@ -1,11 +1,10 @@
 import { useRow } from '@bensku/y-query-react';
-import type { HocuspocusProvider } from '@hocuspocus/provider';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type * as Y from 'yjs';
-import type z from 'zod';
-import { sendMessage } from '@/sync/hocuspocus';
-import { ServerMessage } from '@/sync/messages';
-import { isDigestStale, SpaceTable } from '@/tables/user';
+import type { DigestReportResponse } from '@/api/project';
+import { useProject } from '@/context/project';
+import { isDigestStale, SpaceTable } from '@/tables/project';
+import { apiRequest } from '@/utils/api';
 import {
     Button,
     FieldDescription,
@@ -14,14 +13,8 @@ import {
     SettingsSection,
 } from './ui';
 
-type DigestReport = Extract<
-    z.infer<typeof ServerMessage>,
-    { type: 'digestReport' }
->;
-
 interface DeveloperSettingsProps {
-    userDoc: Y.Doc;
-    userProvider: HocuspocusProvider;
+    projectDoc: Y.Doc;
     spaceId: string;
 }
 
@@ -29,19 +22,14 @@ interface DeveloperSettingsProps {
  * Tools for troubleshooting the open space. Only shown in development mode.
  */
 export function DeveloperSettings({
-    userDoc,
-    userProvider,
+    projectDoc,
     spaceId,
 }: DeveloperSettingsProps) {
     return (
         <div className="flex flex-col h-full">
             <PaneHeader title="Developer" />
             <PaneContent>
-                <DigestSection
-                    userDoc={userDoc}
-                    userProvider={userProvider}
-                    spaceId={spaceId}
-                />
+                <DigestSection projectDoc={projectDoc} spaceId={spaceId} />
             </PaneContent>
         </div>
     );
@@ -51,38 +39,18 @@ function formatTime(time: number | undefined) {
     return time === undefined ? 'never' : new Date(time).toLocaleString();
 }
 
-function DigestSection({
-    userDoc,
-    userProvider,
-    spaceId,
-}: DeveloperSettingsProps) {
-    const space = useRow(userDoc, SpaceTable, spaceId, 'content');
+function DigestSection({ projectDoc, spaceId }: DeveloperSettingsProps) {
+    const { projectId } = useProject();
+    const space = useRow(projectDoc, SpaceTable, spaceId, 'content');
     const [running, setRunning] = useState(false);
-    const [report, setReport] = useState<DigestReport | null>(null);
-
-    useEffect(() => {
-        const handleStateless = ({ payload }: { payload: string }) => {
-            const message = ServerMessage.safeParse(JSON.parse(payload));
-            if (
-                message.success &&
-                message.data.type === 'digestReport' &&
-                message.data.space === spaceId
-            ) {
-                setReport(message.data);
-                setRunning(false);
-            }
-        };
-        userProvider.on('stateless', handleStateless);
-        return () => {
-            userProvider.off('stateless', handleStateless);
-        };
-    }, [userProvider, spaceId]);
+    const [report, setReport] = useState<DigestReportResponse | null>(null);
 
     if (!space) {
         return (
             <SettingsSection title="Space summary">
                 <FieldDescription tone="muted">
-                    This space is not one of yours, so it has no summary.
+                    This space is not listed in its project, so it has no
+                    summary.
                 </FieldDescription>
             </SettingsSection>
         );
@@ -92,11 +60,21 @@ function DigestSection({
     const summarize = () => {
         setRunning(true);
         setReport(null);
-        sendMessage(userProvider, {
-            type: 'refreshDigest',
-            space: spaceId,
-            force: true,
-        });
+        const start = Date.now();
+        apiRequest<DigestReportResponse>(
+            'POST',
+            `/api/projects/${projectId}/spaces/${spaceId}/digest`,
+            { force: true },
+        )
+            .catch(
+                (e: Error): DigestReportResponse => ({
+                    status: 'failed',
+                    error: e.message,
+                    duration: Date.now() - start,
+                }),
+            )
+            .then(setReport)
+            .finally(() => setRunning(false));
     };
 
     return (
@@ -178,7 +156,7 @@ function DigestSection({
     );
 }
 
-function ReportView({ report }: { report: DigestReport }) {
+function ReportView({ report }: { report: DigestReportResponse }) {
     const seconds = (report.duration / 1000).toFixed(1);
     return (
         <div className="rounded-md border border-gray-200 bg-gray-50 p-3 text-sm space-y-1">

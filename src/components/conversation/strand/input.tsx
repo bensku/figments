@@ -13,15 +13,19 @@ import { type FileAttachment, useSendMessage } from '../hooks/useSendMessage';
 import { PersonaBar } from './persona-bar';
 
 async function uploadFile(
+    projectId: string,
     spaceId: string,
     file: File,
 ): Promise<{ id: string }> {
     const formData = new FormData();
     formData.append('file', file);
-    const response = await fetch(`/api/attachment/${spaceId}/upload`, {
-        method: 'POST',
-        body: formData,
-    });
+    const response = await fetch(
+        `/api/attachment/${projectId}/${spaceId}/upload`,
+        {
+            method: 'POST',
+            body: formData,
+        },
+    );
     if (!response.ok) {
         throw new Error(`Upload failed: ${response.status}`);
     }
@@ -47,7 +51,7 @@ export function MessageInput({
     // Hooks can't be conditional, so watch an empty key when there's no node
     const liveNode = useRow(doc, NodeTable, nodeSnapshot?.key ?? '', 'content');
     const node = nodeSnapshot ? (liveNode ?? nodeSnapshot) : null;
-    const { spaceId, provider, readOnly } = useSpace();
+    const { projectId, spaceId, provider, readOnly } = useSpace();
     const [inputText, setInputText] = useState('');
     const [pendingFiles, setPendingFiles] = useState<PendingFile[]>([]);
     const [isDragging, setIsDragging] = useState(false);
@@ -112,7 +116,7 @@ export function MessageInput({
 
         // Upload each file
         for (const pendingFile of newFiles) {
-            uploadFile(spaceId, pendingFile.file)
+            uploadFile(projectId, spaceId, pendingFile.file)
                 .then((result) => {
                     setPendingFiles((prev) =>
                         prev.map((f) =>

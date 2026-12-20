@@ -1,8 +1,8 @@
 import type { WebSocketLike } from '@hocuspocus/server';
 import type { Peer } from 'crossws';
 import crossws from 'crossws/adapters/bun';
-import { requireUser } from '@/auth/hook';
-import type { Session } from '@/auth/user';
+import { AccessDenied } from '@/auth/acl';
+import { NotAuthenticated, requireUser } from '@/auth/hook';
 import { hocuspocus } from './server';
 
 const connections = new WeakMap<
@@ -16,10 +16,22 @@ const connections = new WeakMap<
 export const websocket = crossws({
     hooks: {
         async upgrade(request) {
-            // ACLs are checked when spaces are opened, just check that user is logged in
+            // Reject early if user can't be authenticated at all
+            // Sessions are made again for each operation on the connection,
+            // so that their access is current; see sessionOf() in server.ts
             // Bun's router hands us a BunRequest, and crossws passes it through unchanged
-            const session = await requireUser(request as Bun.BunRequest);
-            return { context: { session } };
+            try {
+                await requireUser(request as Bun.BunRequest);
+            } catch (e) {
+                if (e instanceof NotAuthenticated) {
+                    return new Response(e.message, { status: 401 });
+                }
+                if (e instanceof AccessDenied) {
+                    // e.g. another site trying to use our cookies
+                    return new Response(e.message, { status: 403 });
+                }
+                throw e;
+            }
         },
 
         open(peer) {
@@ -32,10 +44,9 @@ export const websocket = crossws({
                 send: (data) => peer.send(data),
                 close: (code, reason) => peer.close(code, reason),
             };
-            const session = peer.context.session as Session;
             connections.set(
                 peer,
-                hocuspocus.handleConnection(wsLike, peer.request, { session }),
+                hocuspocus.handleConnection(wsLike, peer.request),
             );
         },
 

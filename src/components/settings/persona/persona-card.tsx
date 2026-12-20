@@ -10,7 +10,7 @@ import { Dropdown, DropdownItem } from '@/components/ui/dropdown';
 import type { Persona } from '@/tables/persona';
 import { sourceBadgeStyles, sourceLabels } from './constants';
 
-export type PersonaSource = 'instance' | 'user' | 'space';
+export type PersonaSource = 'instance' | 'project' | 'space';
 
 interface PersonaCardProps {
     persona: Persona;
@@ -64,7 +64,7 @@ export function PersonaCard({
                         >
                             {sourceLabels[source]}
                         </span>
-                        {source === 'user' && isSyncedToSpace && (
+                        {source === 'project' && isSyncedToSpace && (
                             <span className="pointer-events-auto flex-shrink-0">
                                 {isOutdated ? (
                                     <span
@@ -152,7 +152,7 @@ export function PersonaCard({
                         align="right"
                     >
                         <DropdownItem onClick={onDelete} destructive>
-                            {source === 'user' && isSyncedToSpace
+                            {source === 'project' && isSyncedToSpace
                                 ? 'Unlink from Space'
                                 : 'Delete'}
                         </DropdownItem>

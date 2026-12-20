@@ -12,6 +12,11 @@ interface HocuspocusConfig {
     onAuthenticated?: (scope: 'read-write' | 'readonly') => void;
     /** Share token for accessing shared spaces (passed as URL query param) */
     shareToken?: string;
+    /**
+     * Called when access to the document is denied. If not given, the page
+     * is reloaded, e.g. so that user can log in again.
+     */
+    onAuthFailed?: () => void;
 }
 
 interface HocuspocusConnection {
@@ -29,6 +34,7 @@ export function createHocuspocusConnection({
     onSynced,
     onAuthenticated,
     shareToken,
+    onAuthFailed = () => location.reload(),
 }: HocuspocusConfig): HocuspocusConnection {
     const doc = new Y.Doc();
     const wsProtocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -47,11 +53,11 @@ export function createHocuspocusConnection({
                 scope: 'read-write' | 'readonly';
             }) => onAuthenticated(scope),
         }),
-        onAuthenticationFailed: () => location.reload(),
+        onAuthenticationFailed: onAuthFailed,
         onClose: ({ event }) => {
             // Hocuspocus uses 4401 (Unauthorized) and 4403 (Forbidden)
             if (event.code === 4401 || event.code === 4403) {
-                location.reload();
+                onAuthFailed();
             }
         },
     });

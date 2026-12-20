@@ -299,7 +299,7 @@ export const PersonaConfig = z.object({
     promptSuffix: z.string().nullish(),
 
     /**
-     * If set and true, and this persona is defined in user database, it gets
+     * If set and true, and this persona is defined in project database, it gets
      * auto-imported to newly created spaces.
      */
     importByDefault: z.boolean().nullish(),
