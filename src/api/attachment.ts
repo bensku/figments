@@ -78,11 +78,17 @@ export const attachmentRoutes = router({
                     { status: 400 },
                 );
             }
+            // Bun ignores Content-Type of the file part and guesses File.type
+            // from file name instead, so client sends the type separately.
             // Any type is fine; what browsers may display is decided when serving
-            const mimeType = normalizeMediaType(file.type);
+            const type = formData.get('type');
+            const mimeType = normalizeMediaType(
+                typeof type === 'string' && type ? type : file.type,
+            );
 
             const id = await saveAttachment(projectId, spaceId, mimeType, file);
-            return Response.json({ id });
+            // Attachment can only be loaded with the type it was saved as
+            return Response.json({ id, mediaType: mimeType });
         }),
     },
 });

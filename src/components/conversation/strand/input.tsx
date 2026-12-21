@@ -9,7 +9,6 @@ import { useAutoExpandingTextarea } from '@/hooks/useAutoExpandingTextarea';
 import { useAvailablePersonas } from '@/hooks/useAvailablePersonas';
 import { useUserSettings } from '@/hooks/useUserSettings';
 import { ChoiceTable, NodeTable } from '@/tables/node';
-import { normalizeMediaType } from '@/utils/media-type';
 import { type FileAttachment, useSendMessage } from '../hooks/useSendMessage';
 import { PersonaBar } from './persona-bar';
 
@@ -17,9 +16,11 @@ async function uploadFile(
     projectId: string,
     spaceId: string,
     file: File,
-): Promise<{ id: string }> {
+): Promise<{ id: string; mediaType: string }> {
     const formData = new FormData();
     formData.append('file', file);
+    // Server can't see type of the file part, see attachment API
+    formData.append('type', file.type);
     const response = await fetch(
         `/api/attachment/${projectId}/${spaceId}/upload`,
         {
@@ -36,6 +37,10 @@ async function uploadFile(
 interface PendingFile {
     file: File;
     id?: string;
+    /**
+     * Type that server saved the file as, once uploaded.
+     */
+    mediaType?: string;
     uploading: boolean;
     error?: string;
 }
@@ -107,7 +112,12 @@ export function MessageInput({
                     setPendingFiles((prev) =>
                         prev.map((f) =>
                             f.file === pendingFile.file
-                                ? { ...f, id: result.id, uploading: false }
+                                ? {
+                                      ...f,
+                                      id: result.id,
+                                      mediaType: result.mediaType,
+                                      uploading: false,
+                                  }
                                 : f,
                         ),
                     );
@@ -139,12 +149,13 @@ export function MessageInput({
 
         const files: FileAttachment[] = pendingFiles
             .filter(
-                (f): f is PendingFile & { id: string } => !!f.id && !f.error,
+                (f): f is PendingFile & { id: string; mediaType: string } =>
+                    !!f.id && !!f.mediaType && !f.error,
             )
             .map((f) => ({
                 id: f.id,
-                // Same as what the server stored it as
-                mediaType: normalizeMediaType(f.file.type),
+                // Attachment can only be loaded with this type
+                mediaType: f.mediaType,
                 filename: f.file.name,
             }));
 

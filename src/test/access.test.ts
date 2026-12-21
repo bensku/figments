@@ -176,6 +176,29 @@ describe('attachments', () => {
         ).toBe(403);
         expect((await upload(projectId, spaceId, bob)).status).toBe(403);
     });
+
+    test('are saved as the type that client gives', async () => {
+        const { owner, projectId, spaceId } = await projectWithSpace();
+        // Bun would guess no type from this name
+        const form = new FormData();
+        form.append('file', new File(['all:'], 'Makefile'));
+        form.append('type', 'text/x-makefile');
+        const res = await fetch(
+            `${server.url}/api/attachment/${projectId}/${spaceId}/upload`,
+            { method: 'POST', body: form, headers: cookie(owner) },
+        );
+        const { id, mediaType } = (await res.json()) as {
+            id: string;
+            mediaType: string;
+        };
+        expect(mediaType).toBe('text/x-makefile');
+
+        const read = await fetch(
+            `${server.url}/api/attachment/${projectId}/${spaceId}/${id}?type=${mediaType}`,
+            { headers: cookie(owner) },
+        );
+        expect(await read.text()).toBe('all:');
+    });
 });
 
 describe('share links', () => {
