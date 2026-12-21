@@ -71,6 +71,9 @@ bun run # "Production" mode
 
 See below for configuration instructions.
 
+In development mode, `/gallery` shows UI components and design tokens in all
+themes, without needing any data.
+
 ## Configuration
 Instance settings, available LLMs and personas (called presets in UI) are
 configured in `figments.toml`. See `figments.dev.toml` for an annotated sample

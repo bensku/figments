@@ -2,6 +2,8 @@ import { eq, type Row, update } from '@bensku/y-query';
 import { useQuery, useRow } from '@bensku/y-query-react';
 import { File as FileIcon, Paperclip, Send, X } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { IconButton } from '@/components/ui/icon-button';
+import { Textarea } from '@/components/ui/input';
 import { useSpace, useSpaceDoc } from '@/context/space';
 import { useOptionalUser } from '@/context/user';
 import { useAutoExpandingTextarea } from '@/hooks/useAutoExpandingTextarea';
@@ -235,10 +237,10 @@ export function MessageInput({
             {/* Draft-style container */}
             {/* biome-ignore lint/a11y/noStaticElementInteractions: Drop zone for file uploads */}
             <div
-                className={`flex-1 min-w-0 py-3 px-3 rounded-lg border border-dashed transition-colors ${
+                className={`flex-1 min-w-0 py-3 px-3 rounded-container border border-dashed transition-colors ${
                     isDragging
-                        ? 'border-blue-400 bg-blue-50/50'
-                        : 'border-gray-300 bg-gray-50/50'
+                        ? 'border-accent-fg bg-accent-subtle'
+                        : 'border-line-strong bg-surface-sunken'
                 }`}
                 onDragOver={handleDragOver}
                 onDragLeave={handleDragLeave}
@@ -246,11 +248,11 @@ export function MessageInput({
             >
                 {/* Header */}
                 <div className="flex items-start gap-2 mb-3">
-                    <span className="inline-flex items-center gap-1.5 py-1 text-xs font-medium text-gray-500 shrink-0">
-                        <span className="w-1.5 h-1.5 rounded-full bg-gray-400" />
+                    <span className="inline-flex items-center gap-1.5 py-1 text-xs font-medium text-fg-muted shrink-0">
+                        <span className="w-1.5 h-1.5 rounded-full bg-fg-subtle" />
                         Draft
                     </span>
-                    <span className="py-1 text-xs text-gray-400">→</span>
+                    <span className="py-1 text-xs text-fg-subtle">→</span>
                     <PersonaBar
                         spaceDoc={doc}
                         slots={slots}
@@ -275,19 +277,19 @@ export function MessageInput({
                         {pendingFiles.map((pf, index) => (
                             <div
                                 key={`${pf.file.name}-${index}`}
-                                className={`relative group flex items-center gap-2 px-2 py-1 rounded-md text-xs ${
+                                className={`relative group flex items-center gap-2 px-2 py-1 rounded-control text-xs ${
                                     pf.error
-                                        ? 'bg-red-100 text-red-700'
+                                        ? 'bg-danger-subtle text-danger-fg'
                                         : pf.uploading
-                                          ? 'bg-gray-200 text-gray-500'
-                                          : 'bg-blue-100 text-blue-700'
+                                          ? 'bg-fill text-fg-muted'
+                                          : 'bg-accent-subtle text-accent-fg'
                                 }`}
                             >
                                 {pf.file.type.startsWith('image/') ? (
                                     <img
                                         src={URL.createObjectURL(pf.file)}
                                         alt={pf.file.name}
-                                        className="w-6 h-6 object-cover rounded"
+                                        className="w-6 h-6 object-cover rounded-inner"
                                     />
                                 ) : (
                                     <FileIcon
@@ -304,8 +306,9 @@ export function MessageInput({
                                 <button
                                     type="button"
                                     onClick={() => removeFile(pf.file)}
-                                    className="ml-1 p-0.5 rounded hover:bg-black/10"
+                                    className="ml-1 p-0.5 rounded-inner hover:bg-hover focus-visible:focus-ring"
                                     title="Remove"
+                                    aria-label={`Remove ${pf.file.name}`}
                                 >
                                     <X className="w-3 h-3" aria-hidden="true" />
                                 </button>
@@ -328,7 +331,7 @@ export function MessageInput({
                             }
                         }}
                     />
-                    <textarea
+                    <Textarea
                         ref={textareaRef}
                         value={inputText}
                         onChange={(e) => {
@@ -341,31 +344,29 @@ export function MessageInput({
                                 ? 'Type a message... (Enter to send)'
                                 : 'Type a message... (Ctrl+Enter to send)'
                         }
-                        className="w-full resize-none rounded-lg bg-gray-50 border-0 px-3 py-2 pr-20 text-sm placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-gray-300 focus:bg-white transition-colors"
+                        className="w-full resize-none overflow-hidden pr-20"
                         rows={2}
                     />
-                    <div className="absolute right-2 bottom-2 flex items-center gap-1">
-                        <button
-                            type="button"
+                    <div className="absolute right-1.5 bottom-1.5 flex items-center gap-1">
+                        <IconButton
+                            label="Attach file"
                             onClick={() => fileInputRef.current?.click()}
-                            className="p-1.5 rounded-md text-gray-400 hover:text-gray-600 hover:bg-gray-200 transition-colors"
-                            title="Attach file"
                         >
-                            <Paperclip className="w-5 h-5" aria-hidden="true" />
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => handleSend(inputText)}
-                            disabled={!canSend}
-                            className="p-1.5 rounded-md text-blue-500 hover:bg-blue-100 disabled:text-gray-300 disabled:hover:bg-transparent transition-colors"
+                            <Paperclip className="w-4 h-4" aria-hidden="true" />
+                        </IconButton>
+                        <IconButton
+                            variant="primary"
+                            label="Send"
                             title={
                                 sendMessageOn === 'enter'
                                     ? 'Send (Enter)'
                                     : 'Send (Ctrl+Enter)'
                             }
+                            onClick={() => handleSend(inputText)}
+                            disabled={!canSend}
                         >
-                            <Send className="w-5 h-5" aria-hidden="true" />
-                        </button>
+                            <Send className="w-4 h-4" aria-hidden="true" />
+                        </IconButton>
                     </div>
                 </div>
             </div>
@@ -393,10 +394,10 @@ function ChoiceButtons({
                         onClick={() => selectChoice(choice)}
                         // Visited choices only navigate, so they still work
                         disabled={disabled && !isTaken}
-                        className={`w-full text-left px-3 py-1.5 text-sm rounded-lg transition-colors flex items-center overflow-hidden disabled:opacity-50 disabled:cursor-not-allowed ${
+                        className={`w-full text-left px-control-x py-row-y text-sm rounded-control transition-colors flex items-center overflow-hidden focus-visible:focus-ring disabled:opacity-50 disabled:cursor-not-allowed ${
                             isTaken
-                                ? 'bg-gray-100 text-gray-500 hover:bg-gray-200'
-                                : 'bg-blue-50 text-blue-700 hover:bg-blue-100'
+                                ? 'bg-fill text-fg-muted hover:text-fg'
+                                : 'bg-accent-subtle text-accent-fg hover:underline'
                         }`}
                     >
                         <span className="font-medium mr-2 flex-shrink-0">
@@ -404,7 +405,7 @@ function ChoiceButtons({
                         </span>
                         <span className="truncate min-w-0">{choice.value}</span>
                         {isTaken && (
-                            <span className="ml-2 text-xs text-gray-400 flex-shrink-0">
+                            <span className="ml-2 text-xs text-fg-subtle flex-shrink-0">
                                 (visited)
                             </span>
                         )}

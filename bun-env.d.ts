@@ -8,6 +8,14 @@ declare module '*.svg' {
     export = path;
 }
 
+declare module '*.webp' {
+    /**
+     * A path to the image file
+     */
+    const path: `${string}.webp`;
+    export = path;
+}
+
 declare module '*.module.css' {
     /**
      * A record of class names to their corresponding CSS module classes

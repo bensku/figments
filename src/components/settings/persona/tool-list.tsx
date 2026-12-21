@@ -90,14 +90,14 @@ export function ToolList({
                     details: (
                         <>
                             {skillNote && (
-                                <p className="text-xs text-gray-400">
+                                <p className="text-xs text-fg-subtle">
                                     {skillNote}
                                     {tool.fields.length > 0 &&
                                         ' Select to change its options.'}
                                 </p>
                             )}
                             {enabled && tool.fields.length > 0 && (
-                                <div className="pl-2 border-l border-gray-200 space-y-2">
+                                <div className="pl-2 border-l border-line space-y-2">
                                     {tool.fields.map((field) => (
                                         <ToolFieldControl
                                             key={field.key}

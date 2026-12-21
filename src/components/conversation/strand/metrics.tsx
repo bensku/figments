@@ -59,11 +59,9 @@ function PopoverRow({ icon, label, value, nested }: PopoverRowProps) {
         <div
             className={`flex items-center gap-2 py-1 pr-2 ${nested ? 'pl-6' : 'pl-2'}`}
         >
-            <span className="text-gray-400 inline-flex">{icon}</span>
-            <span className="text-gray-500 flex-1">{label}</span>
-            <span className="text-gray-700 font-medium tabular-nums">
-                {value}
-            </span>
+            <span className="text-fg-subtle inline-flex">{icon}</span>
+            <span className="text-fg-muted flex-1">{label}</span>
+            <span className="text-fg font-medium tabular-nums">{value}</span>
         </div>
     );
 }
@@ -142,7 +140,7 @@ function MetricsPopover({ metrics }: { metrics: NodeMetrics }) {
 
     if (rows.length === 0) {
         return (
-            <div className="px-2 py-1 text-xs text-gray-500">
+            <div className="px-2 py-1 text-xs text-fg-muted">
                 No additional details
             </div>
         );
@@ -185,7 +183,7 @@ export function NodeMetricsFooter({ nodeId }: NodeMetricsFooterProps) {
         // biome-ignore lint/a11y/useKeyWithClickEvents: Wrapper only stops click propagation
         // biome-ignore lint/a11y/noStaticElementInteractions: Wrapper only stops click propagation
         <div
-            className="mt-2 inline-flex items-center gap-4 text-xs text-gray-400"
+            className="mt-2 inline-flex items-center gap-4 text-xs text-fg-subtle"
             onClick={(e) => e.stopPropagation()}
         >
             {metrics.ttft !== undefined && (
@@ -229,7 +227,7 @@ export function NodeMetricsFooter({ nodeId }: NodeMetricsFooterProps) {
                 trigger={
                     <button
                         type="button"
-                        className="inline-flex items-center hover:text-gray-600 transition-colors"
+                        className="inline-flex items-center hover:text-fg transition-colors"
                         title="More details"
                     >
                         <MoreHorizontal

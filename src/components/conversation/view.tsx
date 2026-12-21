@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ShareDialog } from '@/components/header/share-dialog';
 import type { SettingsTab } from '@/components/settings/modal';
 import { SettingsModal } from '@/components/settings/modal';
+import { IconButton } from '@/components/ui/icon-button';
 import { useSpace, useSpaceDoc } from '@/context/space';
 import { useOptionalUser } from '@/context/user';
 import { useView } from '@/context/view';
@@ -90,13 +91,13 @@ export function ConversationView({
     };
 
     return (
-        <div className="relative flex flex-col h-full bg-white">
+        <div className="relative flex flex-col h-full bg-chat-canvas">
             {/* Floating action buttons */}
             <div className="absolute top-3 right-3 z-10 flex gap-1">
-                <button
-                    type="button"
+                <IconButton
+                    variant="raised"
                     onClick={toggleViewMode}
-                    className="p-2 rounded-lg bg-white/80 hover:bg-gray-100 transition-colors text-gray-600 hover:text-gray-900 shadow-sm border border-gray-200"
+                    label={viewMode === 'strand' ? 'Show tree' : 'Show chat'}
                     title={
                         viewMode === 'strand'
                             ? 'Show tree (Ctrl+Space)'
@@ -104,43 +105,40 @@ export function ConversationView({
                     }
                 >
                     <Network width="18" height="18" aria-hidden="true" />
-                </button>
+                </IconButton>
                 {user && (
                     <>
                         {!readOnly && (
-                            <button
-                                type="button"
+                            <IconButton
+                                variant="raised"
+                                label="Share"
                                 onClick={() => setShareOpen(true)}
-                                className="p-2 rounded-lg bg-white/80 hover:bg-gray-100 transition-colors text-gray-600 hover:text-gray-900 shadow-sm border border-gray-200"
-                                title="Share"
                             >
                                 <Share2
                                     width="18"
                                     height="18"
                                     aria-hidden="true"
                                 />
-                            </button>
+                            </IconButton>
                         )}
-                        <button
-                            type="button"
+                        <IconButton
+                            variant="raised"
+                            label="Presets"
                             onClick={() => openSettings('personas')}
-                            className="p-2 rounded-lg bg-white/80 hover:bg-gray-100 transition-colors text-gray-600 hover:text-gray-900 shadow-sm border border-gray-200"
-                            title="Presets"
                         >
                             <Users width="18" height="18" aria-hidden="true" />
-                        </button>
-                        <button
-                            type="button"
+                        </IconButton>
+                        <IconButton
+                            variant="raised"
+                            label="Settings"
                             onClick={() => openSettings('general')}
-                            className="p-2 rounded-lg bg-white/80 hover:bg-gray-100 transition-colors text-gray-600 hover:text-gray-900 shadow-sm border border-gray-200"
-                            title="Settings"
                         >
                             <Settings
                                 width="18"
                                 height="18"
                                 aria-hidden="true"
                             />
-                        </button>
+                        </IconButton>
                     </>
                 )}
             </div>

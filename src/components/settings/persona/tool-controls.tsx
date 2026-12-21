@@ -1,8 +1,13 @@
+import {
+    CheckboxField,
+    Field,
+    InlineField,
+    ResetButton,
+} from '@/components/ui/field';
+import { TextInput } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import type { ToolFieldMeta } from '@/llm/tool/types';
-import { cn } from '@/utils/cn';
-import { INPUT_WIDTHS, inputClass } from '../styles';
-import { CheckboxField, Field, InlineField, ResetButton } from '../ui';
+import { INPUT_WIDTHS } from '../styles';
 
 interface ToolFieldControlProps {
     field: ToolFieldMeta;
@@ -45,19 +50,17 @@ export function ToolFieldControl({
                                 : null
                     }
                 >
-                    <input
+                    <TextInput
                         id={id}
                         type="number"
+                        size="sm"
                         value={value as number}
                         onChange={(e) => onChange(Number(e.target.value))}
                         min={field.min}
                         max={field.max}
                         step={field.type === 'int' ? 1 : undefined}
                         disabled={disabled}
-                        className={cn(
-                            INPUT_WIDTHS.NUMBER,
-                            inputClass('sm', disabled),
-                        )}
+                        className={INPUT_WIDTHS.NUMBER}
                     />
                 </InlineField>
             );
@@ -94,16 +97,12 @@ export function ToolFieldControl({
                     description={field.description}
                     action={reset}
                 >
-                    <input
+                    <TextInput
                         id={id}
-                        type="text"
                         value={value as string}
                         onChange={(e) => onChange(e.target.value)}
                         disabled={disabled}
-                        className={cn(
-                            'block w-full',
-                            inputClass('md', disabled),
-                        )}
+                        className="w-full"
                     />
                 </Field>
             );

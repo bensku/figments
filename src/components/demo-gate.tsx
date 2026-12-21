@@ -21,7 +21,7 @@ export function DemoGate({ children }: DemoGateProps) {
     // Show loading state while checking demo auth
     if (isLoading) {
         return (
-            <div className="h-screen flex items-center justify-center text-gray-400">
+            <div className="h-screen flex items-center justify-center text-fg-subtle">
                 Loading...
             </div>
         );
@@ -31,7 +31,7 @@ export function DemoGate({ children }: DemoGateProps) {
     if (needsAcknowledgment) {
         return (
             <>
-                <div className="h-screen flex items-center justify-center text-gray-400">
+                <div className="h-screen flex items-center justify-center text-fg-subtle">
                     Loading...
                 </div>
                 <DemoWarningDialog isOpen={true} onAccept={handleAccept} />

@@ -1,4 +1,4 @@
-import { hashStringToHue } from '@/utils/colors';
+import { authorColor } from '@/utils/colors';
 import type { ConversationNode } from '../types';
 
 interface TreeNodeProps {
@@ -33,15 +33,27 @@ export function TreeNode({
 }: TreeNodeProps) {
     const isUser = node.role === 'user';
 
-    // Generate color from author/persona name for LLM nodes
-    const colors = isUser
-        ? getUserColors(isSelected, isOnPath)
-        : getLlmColors(node.author, isSelected, isOnPath);
+    // Classes that color parts of the node, in author's color
+    const colors = isSelected
+        ? {
+              box: 'fill-tint-solid stroke-tint-fg',
+              text: 'fill-on-tint',
+              // Inverted, to stand out from the box
+              button: 'fill-on-tint',
+              buttonText: 'fill-tint-solid',
+          }
+        : {
+              box: `fill-tint-soft ${isOnPath ? 'stroke-tint-solid' : 'stroke-tint-line'}`,
+              text: 'fill-tint-fg',
+              button: isOnPath ? 'fill-tint-solid' : 'fill-tint-line',
+              buttonText: isOnPath ? 'fill-on-tint' : 'fill-tint-fg',
+          };
 
     return (
         // biome-ignore lint/a11y/useSemanticElements: SVG <g> elements cannot be replaced with <button>
         <g
             className="cursor-pointer"
+            style={authorColor(isUser, node.author)}
             onClick={onClick}
             onDoubleClick={onDoubleClick}
             tabIndex={0}
@@ -68,10 +80,9 @@ export function TreeNode({
                 width={width}
                 height={height}
                 rx={8}
-                fill={colors.fill}
-                stroke={colors.stroke}
                 strokeWidth={isSelected ? 3 : 2}
-                className="transition-all duration-150"
+                // Corners follow the theme where CSS can set them
+                className={`transition-all duration-150 [rx:var(--radius-container)] ${colors.box}`}
             />
 
             {/* Role label */}
@@ -79,8 +90,7 @@ export function TreeNode({
                 x={x + 8}
                 y={y + 16}
                 fontSize={10}
-                fill={colors.text}
-                className="font-semibold uppercase tracking-wide select-none"
+                className={`font-semibold uppercase tracking-wide select-none ${colors.text}`}
                 style={{ pointerEvents: 'none' }}
             >
                 {isUser ? 'YOU' : personaTitle || 'Assistant'}
@@ -94,8 +104,7 @@ export function TreeNode({
                     x={x + 8}
                     y={y + 34 + i * 14}
                     fontSize={11}
-                    fill={colors.text}
-                    className="select-none"
+                    className={`select-none ${colors.text}`}
                     style={{ pointerEvents: 'none' }}
                 >
                     {line}
@@ -125,16 +134,14 @@ export function TreeNode({
                     cx={x + width - 6}
                     cy={y + height - 6}
                     r={10}
-                    fill={colors.buttonBg}
-                    className="hover:opacity-80 transition-opacity"
+                    className={`hover:opacity-80 transition-opacity ${colors.button}`}
                 />
                 <text
                     x={x + width - 6}
                     y={y + height - 2}
                     fontSize={10}
-                    fill={colors.buttonText}
                     textAnchor="middle"
-                    className="select-none"
+                    className={`select-none ${colors.buttonText}`}
                     style={{ pointerEvents: 'none' }}
                 >
                     →
@@ -185,75 +192,4 @@ function wrapText(text: string, lineLength: number, maxLines = 2): string[] {
     }
 
     return lines.length > 0 ? lines : ['No summary'];
-}
-
-interface NodeColors {
-    fill: string;
-    stroke: string;
-    text: string;
-    buttonBg: string;
-    buttonText: string;
-}
-
-function getUserColors(isSelected: boolean, isOnPath: boolean): NodeColors {
-    if (isSelected) {
-        return {
-            fill: '#3b82f6', // blue-500
-            stroke: '#1d4ed8', // blue-700
-            text: '#ffffff',
-            buttonBg: '#1d4ed8',
-            buttonText: '#ffffff',
-        };
-    }
-    if (isOnPath) {
-        return {
-            fill: '#93c5fd', // blue-300
-            stroke: '#3b82f6', // blue-500
-            text: '#1e3a5f',
-            buttonBg: '#3b82f6',
-            buttonText: '#ffffff',
-        };
-    }
-    return {
-        fill: '#dbeafe', // blue-100
-        stroke: '#93c5fd', // blue-300
-        text: '#1e40af',
-        buttonBg: '#93c5fd',
-        buttonText: '#1e40af',
-    };
-}
-
-function getLlmColors(
-    persona: string,
-    isSelected: boolean,
-    isOnPath: boolean,
-): NodeColors {
-    // Generate hue from persona name hash
-    const hue = hashStringToHue(persona || 'default');
-
-    if (isSelected) {
-        return {
-            fill: `hsl(${hue}, 70%, 50%)`,
-            stroke: `hsl(${hue}, 70%, 35%)`,
-            text: '#ffffff',
-            buttonBg: `hsl(${hue}, 70%, 35%)`,
-            buttonText: '#ffffff',
-        };
-    }
-    if (isOnPath) {
-        return {
-            fill: `hsl(${hue}, 60%, 75%)`,
-            stroke: `hsl(${hue}, 70%, 50%)`,
-            text: `hsl(${hue}, 70%, 20%)`,
-            buttonBg: `hsl(${hue}, 70%, 50%)`,
-            buttonText: '#ffffff',
-        };
-    }
-    return {
-        fill: `hsl(${hue}, 50%, 90%)`,
-        stroke: `hsl(${hue}, 50%, 75%)`,
-        text: `hsl(${hue}, 70%, 30%)`,
-        buttonBg: `hsl(${hue}, 50%, 75%)`,
-        buttonText: `hsl(${hue}, 70%, 25%)`,
-    };
 }

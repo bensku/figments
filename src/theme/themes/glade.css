@@ -1,0 +1,74 @@
+/*
+ * Glade theme: a sunlit clearing in a forest. Soft greens, rounded shapes
+ * and diffuse shadows. Conversations happen in the clearing, with trees
+ * around it; the graph is drawn on the growth rings of a tree.
+ *
+ * Images in glade/ are made by the script that is there; they only use
+ * pale colors, so that text stays readable on them.
+ */
+[data-theme="glade"] {
+    color-scheme: light;
+
+    --color-surface: oklch(0.975 0.018 115);
+    --color-surface-sunken: oklch(0.945 0.028 125);
+    --color-surface-raised: oklch(0.985 0.015 105);
+
+    --color-fg: oklch(0.27 0.04 150);
+    --color-fg-muted: oklch(0.44 0.04 150);
+    --color-fg-subtle: oklch(0.55 0.035 150);
+
+    --color-line: oklch(0.87 0.035 130);
+    --color-line-strong: oklch(0.72 0.045 135);
+
+    --color-accent: oklch(0.38 0.07 160);
+    --color-on-accent: oklch(0.985 0.015 105);
+    --color-accent-fg: oklch(0.38 0.07 160);
+    --color-link: oklch(0.42 0.09 235);
+
+    --color-danger: oklch(0.5 0.17 28);
+    --color-on-danger: oklch(0.985 0.015 105);
+    --color-danger-fg: oklch(0.46 0.16 28);
+    --color-warning-fg: oklch(0.46 0.1 70);
+    --color-success-fg: oklch(0.44 0.12 140);
+
+    --color-syntax-keyword: oklch(0.42 0.12 320);
+    --color-syntax-string: oklch(0.42 0.1 140);
+    --color-syntax-number: oklch(0.46 0.1 60);
+    --color-syntax-function: oklch(0.42 0.09 235);
+    --color-syntax-variable: oklch(0.44 0.07 195);
+
+    /* Palette: the user, then red, orange, amber, green, teal, sky, violet, magenta */
+    --palette-user: oklch(0.61 0.12 250);
+    --palette-1: oklch(0.62 0.16 20);
+    --palette-2: oklch(0.62 0.14 55);
+    --palette-3: oklch(0.62 0.12 88);
+    --palette-4: oklch(0.6 0.14 140);
+    --palette-5: oklch(0.6 0.09 180);
+    --palette-6: oklch(0.6 0.1 225);
+    --palette-7: oklch(0.615 0.12 300);
+    --palette-8: oklch(0.62 0.16 345);
+    --color-on-tint: oklch(0.19 0.03 150);
+
+    --radius-control: 0.625rem;
+    --radius-container: 1rem;
+    --radius-badge: 9999px;
+    --default-border-width: 1px;
+
+    /* Soft, like light through leaves */
+    --shadow-raised: 0 1px 3px oklch(0.4 0.06 150 / 0.12);
+    --shadow-overlay: 0 6px 20px oklch(0.4 0.06 150 / 0.16);
+    --shadow-dialog: 0 16px 40px oklch(0.35 0.06 150 / 0.22);
+
+    --focus-width: 2px;
+    --focus-offset: 2px;
+
+    --font-sans:
+        Seravek, "Gill Sans Nova", Ubuntu, Calibri, "DejaVu Sans",
+        source-sans-pro, sans-serif;
+
+    /* Images are painted on these colors; see ../images.ts for the files */
+    --chat-canvas:
+        var(--image-glade-chat) center / cover no-repeat oklch(0.975 0.018 115);
+    --graph-canvas:
+        var(--image-glade-graph) center / cover no-repeat oklch(0.945 0.028 125);
+}

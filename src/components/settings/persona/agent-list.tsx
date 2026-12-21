@@ -1,6 +1,6 @@
+import { CheckboxField, FieldDescription } from '@/components/ui/field';
 import type { Persona } from '@/tables/persona';
 import { SPACING } from '../styles';
-import { CheckboxField, FieldDescription } from '../ui';
 
 interface AgentListProps {
     availableAgents: Persona[];

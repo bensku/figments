@@ -5,7 +5,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { useSpaceDoc } from '@/context/space';
 import { usePersona } from '@/hooks/usePersonas';
 import { NodeTable } from '@/tables/node';
-import { hashStringToHue } from '@/utils/colors';
+import { authorColor } from '@/utils/colors';
 import { MessageInput } from './input';
 import { StrandNode } from './node';
 import { TimelineAlternatives, TimelineMarker } from './timeline';
@@ -295,22 +295,18 @@ function NodeCard({
 }) {
     const persona = usePersona(node.author);
     const isUser = node.role === 'user';
-    const llmHue = !isUser ? hashStringToHue(node.author || 'default') : 0;
-    const textColor = isUser ? '#2563eb' : `hsl(${llmHue}, 70%, 35%)`;
 
     return (
         <button
             type="button"
             onClick={onClick}
-            className="p-3 text-left rounded-md bg-gray-50/50 hover:bg-gray-100 transition-colors"
+            className="p-3 text-left rounded-control bg-surface-sunken hover:bg-fill transition-colors focus-visible:focus-ring"
+            style={authorColor(isUser, node.author)}
         >
-            <div
-                className="text-xs font-medium mb-1"
-                style={{ color: textColor }}
-            >
+            <div className="text-xs font-medium mb-1 text-tint-fg">
                 {isUser ? 'You' : persona?.title || 'Assistant'}
             </div>
-            <div className="text-sm text-gray-600 line-clamp-2">
+            <div className="text-sm text-fg-muted line-clamp-2">
                 {node.summary || 'No summary'}
             </div>
         </button>

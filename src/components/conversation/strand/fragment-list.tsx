@@ -203,7 +203,7 @@ export function NodeFragmentList({
                     );
                 })
             ) : (
-                <span className="text-gray-400 italic">
+                <span className="text-fg-subtle italic">
                     {node?.completed ? 'No content' : 'Waiting...'}
                 </span>
             )}

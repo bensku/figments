@@ -1,0 +1,66 @@
+/*
+ * Paper theme: ink on warm paper. Messages are set in a serif typeface,
+ * corners are nearly square and things are told apart by lines instead of
+ * soft shadows.
+ */
+[data-theme="paper"] {
+    color-scheme: light;
+
+    --color-surface: oklch(0.975 0.012 85);
+    --color-surface-sunken: oklch(0.95 0.016 85);
+    --color-surface-raised: oklch(0.985 0.008 85);
+
+    --color-fg: oklch(0.25 0.02 60);
+    --color-fg-muted: oklch(0.44 0.02 60);
+    --color-fg-subtle: oklch(0.56 0.02 60);
+
+    --color-line: oklch(0.84 0.02 80);
+    --color-line-strong: oklch(0.68 0.02 80);
+
+    --color-accent: oklch(0.38 0.09 260);
+    --color-on-accent: oklch(0.98 0.01 85);
+    --color-accent-fg: oklch(0.38 0.09 260);
+    --color-link: oklch(0.38 0.09 260);
+
+    --color-danger: oklch(0.48 0.17 27);
+    --color-on-danger: oklch(0.98 0.01 85);
+    --color-danger-fg: oklch(0.45 0.16 27);
+    --color-warning-fg: oklch(0.45 0.09 65);
+    --color-success-fg: oklch(0.42 0.1 150);
+
+    --color-syntax-keyword: oklch(0.42 0.12 300);
+    --color-syntax-string: oklch(0.42 0.09 150);
+    --color-syntax-number: oklch(0.45 0.09 60);
+    --color-syntax-function: oklch(0.42 0.1 255);
+    --color-syntax-variable: oklch(0.44 0.07 200);
+
+    /* Palette: the user, then red, orange, amber, green, teal, sky, violet, magenta */
+    --palette-user: oklch(0.6 0.1 260);
+    --palette-1: oklch(0.62 0.14 28);
+    --palette-2: oklch(0.63 0.12 55);
+    --palette-3: oklch(0.62 0.1 85);
+    --palette-4: oklch(0.61 0.11 148);
+    --palette-5: oklch(0.62 0.08 190);
+    --palette-6: oklch(0.62 0.08 230);
+    --palette-7: oklch(0.62 0.11 300);
+    --palette-8: oklch(0.62 0.13 340);
+    --color-on-tint: oklch(0.2 0.02 60);
+
+    --radius-control: 2px;
+    --radius-container: 3px;
+    --radius-badge: 2px;
+    --default-border-width: 1px;
+
+    /* Nothing is soft on paper: overlays cast hard-edged shadows */
+    --shadow-raised: 0 0 0 0 transparent;
+    --shadow-overlay: 3px 3px 0 oklch(0.25 0.02 60 / 0.12);
+    --shadow-dialog: 5px 5px 0 oklch(0.25 0.02 60 / 0.16);
+
+    --focus-width: 2px;
+    --focus-offset: 1px;
+
+    --font-prose:
+        "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua",
+        Georgia, serif;
+    --text-prose: 1.0625rem;
+}

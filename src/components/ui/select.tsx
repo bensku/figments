@@ -1,3 +1,7 @@
+import { cn } from '@/utils/cn';
+import { fieldClass } from './input';
+import type { ControlSize } from './styles';
+
 interface SelectOption {
     value: string;
     label: string;
@@ -10,7 +14,7 @@ interface SelectProps {
     placeholder?: string;
     disabled?: boolean;
     id?: string;
-    size?: 'sm' | 'md';
+    size?: ControlSize;
 }
 
 export function Select({
@@ -22,23 +26,13 @@ export function Select({
     id,
     size = 'md',
 }: SelectProps) {
-    const sizeClasses =
-        size === 'sm'
-            ? 'px-2 py-1 text-xs rounded-md'
-            : 'px-2.5 py-1.5 text-sm rounded-md';
-
     return (
         <select
             id={id}
             value={value}
             onChange={(e) => onChange(e.target.value)}
             disabled={disabled}
-            className={`
-                w-full ${sizeClasses} border border-gray-300
-                focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500
-                transition-colors
-                ${disabled ? 'bg-gray-100 text-gray-500 cursor-not-allowed' : 'bg-white'}
-            `}
+            className={cn('block w-full', fieldClass(size))}
         >
             {!value && (
                 <option value="" disabled>

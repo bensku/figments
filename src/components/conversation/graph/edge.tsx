@@ -24,9 +24,8 @@ export function TreeEdge({
         <path
             d={path}
             fill="none"
-            stroke={highlighted ? '#3b82f6' : '#d1d5db'}
             strokeWidth={highlighted ? 3 : 2}
-            className="transition-all duration-150"
+            className={`transition-all duration-150 ${highlighted ? 'stroke-accent' : 'stroke-line-strong'}`}
         />
     );
 }

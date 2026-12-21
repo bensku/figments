@@ -12,7 +12,7 @@ export function EmptyState({
     return (
         <div className="h-full flex flex-col">
             <div className="flex-1 flex items-center justify-center">
-                <div className="text-center text-gray-500 py-8">
+                <div className="text-center text-fg-muted py-8">
                     <p className="text-lg mb-2">{message}</p>
                     {secondaryMessage && (
                         <p className="text-sm">{secondaryMessage}</p>

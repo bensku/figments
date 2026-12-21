@@ -1,9 +1,32 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light" data-density="comfortable">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Figments</title>
+    <script>
+      // Applies the chosen theme and density before anything is drawn
+      // to avoid default theme flashing on load
+      // theme/appearance.ts and this need same list of themes!
+      (() => {
+        try {
+          const root = document.documentElement;
+          let theme = localStorage.getItem('figments-theme');
+          const themes = ['light', 'dark', 'paper', 'glade'];
+          if (!themes.includes(theme)) {
+            theme = matchMedia('(prefers-color-scheme: dark)').matches
+              ? 'dark'
+              : 'light';
+          }
+          root.dataset.theme = theme;
+          if (localStorage.getItem('figments-density') === 'compact') {
+            root.dataset.density = 'compact';
+          }
+        } catch {
+          // Defaults set on the root element apply
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

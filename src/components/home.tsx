@@ -10,6 +10,9 @@ import {
     SpaceActionsMenu,
     useSpaceActions,
 } from '@/components/space-actions';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { TextInput } from '@/components/ui/input';
 import { useProject } from '@/context/project';
 import { useUser } from '@/context/user';
 import { useCreateSpace } from '@/hooks/useCreateSpace';
@@ -34,7 +37,7 @@ export function Home() {
     const { projectDoc, projectSynced } = useProject();
     if (!projectDoc || !projectSynced || !userDoc) {
         return (
-            <div className="h-full flex items-center justify-center text-gray-400">
+            <div className="h-full flex items-center justify-center text-fg-subtle">
                 Loading...
             </div>
         );
@@ -71,61 +74,53 @@ function SpaceBrowser({ doc, userDoc }: { doc: Y.Doc; userDoc: Y.Doc }) {
         : spaces;
 
     return (
-        <div className="h-full overflow-y-auto bg-white">
+        <div className="h-full overflow-y-auto bg-surface">
             <div className="max-w-5xl mx-auto px-6 lg:px-8 py-10">
                 <div className="flex flex-wrap items-end gap-3 mb-2">
                     <div className="mr-auto min-w-0">
                         {/* Confirms which project is open, e.g. after switching */}
-                        <p className="text-sm font-medium text-gray-500 truncate">
+                        <p className="text-sm font-medium text-fg-muted truncate">
                             {projectName(
                                 projectId,
                                 project?.name,
                                 defaultProject,
                             )}
                         </p>
-                        <h1 className="text-2xl font-semibold text-gray-900">
-                            Home
-                        </h1>
+                        <h1 className="text-2xl font-semibold text-fg">Home</h1>
                     </div>
                     {spaces.length > 0 && (
-                        <label className="relative">
-                            <span className="sr-only">Filter spaces</span>
-                            <Search
-                                className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none"
-                                aria-hidden="true"
-                            />
-                            <input
-                                type="search"
-                                value={filter}
-                                onChange={(e) => setFilter(e.target.value)}
-                                placeholder="Filter spaces"
-                                className="w-56 pl-8 pr-3 py-1.5 text-sm rounded-lg border border-gray-200 focus:border-blue-500 focus:outline-none"
-                            />
-                        </label>
+                        <TextInput
+                            type="search"
+                            icon={<Search className="w-full h-full" />}
+                            value={filter}
+                            onChange={(e) => setFilter(e.target.value)}
+                            placeholder="Filter spaces"
+                            aria-label="Filter spaces"
+                            className="w-56"
+                        />
                     )}
-                    <button
-                        type="button"
+                    <Button
+                        variant="primary"
                         onClick={createSpace}
                         disabled={!createSpace}
-                        className="px-3 py-1.5 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg flex items-center gap-1.5 transition-colors"
                     >
                         <Plus className="w-4 h-4" aria-hidden="true" />
                         New Space
-                    </button>
+                    </Button>
                 </div>
 
                 {spaces.length === 0 ? (
-                    <p className="py-16 text-center text-gray-400">
+                    <p className="py-16 text-center text-fg-subtle">
                         No spaces yet. Create one to get started.
                     </p>
                 ) : shown.length === 0 ? (
-                    <p className="py-16 text-center text-gray-400">
+                    <p className="py-16 text-center text-fg-subtle">
                         No spaces match “{filter.trim()}”.
                     </p>
                 ) : (
                     groupByDate(shown, spaceActiveAt, now).map((group) => (
                         <section key={group.label}>
-                            <h2 className="mt-8 mb-3 text-sm font-medium text-gray-500">
+                            <h2 className="mt-8 mb-3 text-sm font-medium text-fg-muted">
                                 {group.label}
                             </h2>
                             <ul className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
@@ -221,7 +216,7 @@ function SpaceCard({
     onRename: (title: string) => void;
     onDelete: () => void;
 }) {
-    const ref = useRef<HTMLElement>(null);
+    const ref = useRef<HTMLDivElement>(null);
     useDigestRefresh(ref, projectId, space);
     const [menuOpen, setMenuOpen] = useState(false);
     const title = space.title || 'Untitled space';
@@ -231,27 +226,26 @@ function SpaceCard({
     const time = formatTimeAgo(spaceActiveAt(space), now);
 
     return (
-        <article
+        <Card
+            as="article"
             ref={ref}
-            className={cn(
-                'group relative h-full flex flex-col rounded-xl border bg-white p-4 transition hover:border-gray-300 hover:shadow-sm has-[>h3_a:focus-visible]:ring-2 has-[>h3_a:focus-visible]:ring-blue-500',
-                menuOpen ? 'border-gray-300 shadow-sm' : 'border-gray-200',
-            )}
+            interactive
+            className="group relative h-full flex flex-col has-[>h3_a:focus-visible]:focus-ring"
         >
             {renaming ? (
                 <RenameInput
                     initialTitle={space.title}
                     onDone={onRename}
-                    className="-ml-2 px-2 py-0.5 text-sm font-semibold text-gray-900"
+                    className="-ml-2 px-2 py-0.5 text-sm font-semibold"
                 />
             ) : (
-                <h3 className="pr-7 text-sm font-semibold text-gray-900 line-clamp-2">
+                <h3 className="pr-7 text-sm font-semibold text-fg line-clamp-2">
                     {/* Covers the whole card, so that it can be clicked anywhere */}
                     <Link
                         href={`/p/${projectId}/space/${space.key}`}
                         className={cn(
-                            'after:absolute after:inset-0 after:rounded-xl focus:outline-none',
-                            !space.title && 'italic text-gray-500 font-medium',
+                            'after:absolute after:inset-0 after:rounded-container focus:outline-none',
+                            !space.title && 'italic text-fg-muted font-medium',
                         )}
                     >
                         {title}
@@ -268,12 +262,12 @@ function SpaceCard({
                     onDelete={onDelete}
                 />
             </div>
-            <p className="mt-0.5 text-xs text-gray-500">
+            <p className="mt-0.5 text-xs text-fg-muted">
                 {space.lastActiveAt ? `Active ${time}` : `Created ${time}`}
             </p>
 
             {digest?.gist && (
-                <p className="mt-2 text-sm text-gray-600 line-clamp-3">
+                <p className="mt-2 text-sm text-fg-muted line-clamp-3">
                     {digest.gist}
                 </p>
             )}
@@ -285,10 +279,10 @@ function SpaceCard({
                             <Link
                                 href={`/p/${projectId}/space/${space.key}/node/${thread.node}`}
                                 title={thread.summary}
-                                className="relative z-10 flex items-center gap-2 rounded-md px-1.5 py-0.5 text-sm text-gray-700 hover:bg-gray-100"
+                                className="relative z-10 flex items-center gap-2 rounded-inner px-1.5 py-0.5 text-sm text-fg hover:bg-hover focus-visible:focus-ring"
                             >
                                 <GitBranch
-                                    className="w-3.5 h-3.5 shrink-0 text-gray-400"
+                                    className="w-3.5 h-3.5 shrink-0 text-fg-subtle"
                                     aria-hidden="true"
                                 />
                                 <span className="truncate">
@@ -298,7 +292,7 @@ function SpaceCard({
                         </li>
                     ))}
                     {threads.length > CARD_THREADS && (
-                        <li className="px-1.5 py-0.5 text-xs text-gray-500">
+                        <li className="px-1.5 py-0.5 text-xs text-fg-muted">
                             +{threads.length - CARD_THREADS} more
                         </li>
                     )}
@@ -306,10 +300,10 @@ function SpaceCard({
             )}
 
             {digest && !digest.gist && threads.length === 0 && (
-                <p className="mt-2 text-xs text-gray-400 italic">
+                <p className="mt-2 text-xs text-fg-subtle italic">
                     No messages yet
                 </p>
             )}
-        </article>
+        </Card>
     );
 }

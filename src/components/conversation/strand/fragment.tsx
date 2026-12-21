@@ -12,6 +12,8 @@ import {
 import Markdown, { type Components } from 'react-markdown';
 import rehypeHighlight from 'rehype-highlight';
 import remarkGfm from 'remark-gfm';
+import { Badge } from '@/components/ui/badge';
+import { Callout } from '@/components/ui/callout';
 import { useAttachmentUrl } from '@/hooks/useAttachmentUrl';
 import { usePersona } from '@/hooks/usePersonas';
 import type { Citation } from '@/llm/citation';
@@ -54,7 +56,7 @@ function ThinkingFragment({ fragment }: FragmentProps<'thinking'>) {
                     e.stopPropagation();
                     setExpanded(!expanded);
                 }}
-                className="inline-flex items-center gap-1 text-gray-400 hover:text-gray-600 transition-colors hover:[text-shadow:_0_0_8px_rgb(156_163_175_/_0.5)]"
+                className="inline-flex items-center gap-1 rounded-inner text-fg-subtle hover:text-fg-muted transition-colors focus-visible:focus-ring"
             >
                 <ChevronRight
                     className={`w-3 h-3 transition-transform duration-150 ${expanded ? 'rotate-90' : ''}`}
@@ -64,8 +66,8 @@ function ThinkingFragment({ fragment }: FragmentProps<'thinking'>) {
                 <span>Thinking</span>
             </button>
             {expanded && (
-                <div className="mt-2 pl-4 border-l-2 border-gray-200 text-gray-500">
-                    <div className="prose prose-sm prose-gray max-w-none break-words [&>*:first-child]:mt-0 [&>*:last-child]:mb-0 prose-code:before:content-none prose-code:after:content-none">
+                <div className="mt-2 pl-4 border-l-2 border-line text-fg-muted">
+                    <div className="prose prose-sm max-w-none break-words [&>*:first-child]:mt-0 [&>*:last-child]:mb-0 prose-code:before:content-none prose-code:after:content-none">
                         <Markdown
                             remarkPlugins={[remarkGfm]}
                             rehypePlugins={[rehypeHighlight]}
@@ -91,11 +93,13 @@ function CitationBadge({ citation }: { citation: Citation }) {
                 href={citation.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-0.5 ml-1 px-1.5 py-0.5 text-[10px] bg-gray-100 hover:bg-gray-200 text-gray-500 hover:text-gray-700 rounded no-underline transition-colors"
+                className="ml-1 no-underline"
                 title={citation.citedText || citation.title}
             >
-                <span className="max-w-[150px] truncate">{domain}</span>
-                <span>↗</span>
+                <Badge size="sm" className="hover:text-fg transition-colors">
+                    <span className="max-w-[150px] truncate">{domain}</span>
+                    <span>↗</span>
+                </Badge>
             </a>
         );
     }
@@ -111,13 +115,14 @@ function CitationBadge({ citation }: { citation: Citation }) {
                 ? `, p. ${citation.startPageNumber}`
                 : '';
         return (
-            <span
-                className="inline-flex items-center gap-0.5 ml-1 px-1.5 py-0.5 text-[10px] bg-gray-100 text-gray-500 rounded cursor-help"
+            <Badge
+                size="sm"
+                className="ml-1 cursor-help"
                 title={citation.citedText || 'Document citation'}
             >
                 <span className="max-w-[150px] truncate">{docName}</span>
                 {pageInfo}
-            </span>
+            </Badge>
         );
     }
 
@@ -232,7 +237,7 @@ export function TextFragmentGroup({
     }, [citations]);
 
     return (
-        <div className="prose prose-gray max-w-none break-words [&>*:first-child]:mt-0 [&>*:last-child]:mb-0 prose-headings:text-lg prose-headings:font-semibold prose-h1:text-xl prose-li:marker:text-gray-500 prose-code:before:content-none prose-code:after:content-none">
+        <div className="prose max-w-none break-words [&>*:first-child]:mt-0 [&>*:last-child]:mb-0 prose-headings:text-lg prose-headings:font-semibold prose-h1:text-xl prose-code:before:content-none prose-code:after:content-none">
             <Markdown
                 remarkPlugins={[remarkGfm]}
                 rehypePlugins={[rehypeHighlight]}
@@ -332,6 +337,7 @@ export function ToolCallFragment({ fragment, result }: ToolCallFragmentProps) {
             <AgentCallRenderer
                 input={input}
                 result={result}
+                agentId={toolName}
                 agentTitle={agentPersona.title}
             />
         );
@@ -355,19 +361,19 @@ function ToolResultFragment({ fragment }: FragmentProps<'toolResult'>) {
 
 function ErrorFragment({ fragment }: FragmentProps<'error'>) {
     return (
-        <div className="border border-red-200 bg-red-50 rounded px-3 py-2 text-base text-red-700">
+        <Callout tone="danger">
             <span className="font-medium">Error</span>
             <span className="ml-2">{fragment.data.message}</span>
-        </div>
+        </Callout>
     );
 }
 
 function WarningFragment({ fragment }: FragmentProps<'warning'>) {
     return (
-        <div className="border border-yellow-200 bg-yellow-50 rounded px-3 py-2 text-base text-yellow-700">
+        <Callout tone="warning">
             <span className="font-medium">Warning</span>
             <span className="ml-2">{fragment.data.message}</span>
-        </div>
+        </Callout>
     );
 }
 
@@ -388,9 +394,9 @@ function FileFragment({ fragment }: FragmentProps<'file'>) {
                 <img
                     src={src}
                     alt={fragment.data.filename}
-                    className="max-w-full max-h-96 rounded-lg border border-gray-200"
+                    className="max-w-full max-h-96 rounded-control border border-line"
                 />
-                <div className="mt-1 text-xs text-gray-500">
+                <div className="mt-1 text-xs text-fg-muted">
                     {fragment.data.filename}
                 </div>
             </div>
@@ -398,8 +404,8 @@ function FileFragment({ fragment }: FragmentProps<'file'>) {
     }
 
     return (
-        <div className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-gray-100 text-gray-700 text-sm">
-            <FileIcon className="w-5 h-5 text-gray-500" aria-hidden="true" />
+        <div className="inline-flex items-center gap-2 px-3 py-2 rounded-control bg-fill text-fg text-sm">
+            <FileIcon className="w-5 h-5 text-fg-muted" aria-hidden="true" />
             <span
                 className="max-w-[200px] truncate"
                 title={fragment.data.filename}
@@ -409,7 +415,7 @@ function FileFragment({ fragment }: FragmentProps<'file'>) {
             <a
                 href={src}
                 download={fragment.data.filename}
-                className="text-blue-500 hover:text-blue-700 hover:underline"
+                className="text-link hover:underline"
             >
                 Download
             </a>

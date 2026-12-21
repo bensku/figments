@@ -4,12 +4,12 @@ import {
     PersonaEditor,
 } from '@/components/settings/persona/editor';
 import { Modal } from '@/components/ui/modal';
+import { NavItem } from '@/components/ui/nav-item';
 import { useInstance } from '@/context/instance';
 import { useOptionalProject } from '@/context/project';
 import { useSpace } from '@/context/space';
 import { useUser } from '@/context/user';
 import type { Persona } from '@/tables/persona';
-import { cn } from '@/utils/cn';
 import { DeveloperSettings } from './developer';
 import { GeneralSettings } from './general';
 
@@ -81,7 +81,7 @@ export function SettingsModal({
                             )}
                         {(activeTab === 'personas' || activeTab === 'agents') &&
                             !projectDoc && (
-                                <div className="p-6 text-center text-gray-500">
+                                <div className="p-6 text-center text-fg-muted">
                                     Loading...
                                 </div>
                             )}
@@ -117,7 +117,7 @@ export function SettingsModal({
                     </div>
                 </div>
             ) : (
-                <div className="p-6 text-center text-gray-500">Loading...</div>
+                <div className="p-6 text-center text-fg-muted">Loading...</div>
             )}
         </Modal>
     );
@@ -143,22 +143,16 @@ function SettingsSidebar({
     onTabChange,
 }: SettingsSidebarProps) {
     return (
-        <nav className="w-48 shrink-0 border-r border-gray-200 py-4">
-            <ul className="space-y-1 px-2">
+        <nav className="w-48 shrink-0 border-r border-line p-2">
+            <ul className="space-y-px">
                 {tabs.map((tab) => (
                     <li key={tab.id}>
-                        <button
-                            type="button"
+                        <NavItem
                             onClick={() => onTabChange(tab.id)}
-                            className={cn(
-                                'w-full text-left px-3 py-2 text-sm rounded-lg transition-colors',
-                                activeTab === tab.id
-                                    ? 'bg-gray-100 text-gray-900 font-medium'
-                                    : 'text-gray-600 hover:bg-gray-50',
-                            )}
+                            active={activeTab === tab.id}
                         >
                             {tab.label}
-                        </button>
+                        </NavItem>
                     </li>
                 ))}
             </ul>

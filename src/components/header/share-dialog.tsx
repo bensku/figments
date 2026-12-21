@@ -4,6 +4,10 @@ import { Check, Copy, Link, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type * as Y from 'yjs';
 import type { CreateShareLinkRequest } from '@/api/project';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { IconButton } from '@/components/ui/icon-button';
 import { Modal } from '@/components/ui/modal';
 import { useProject } from '@/context/project';
 import { createHocuspocusConnection } from '@/sync/hocuspocus';
@@ -59,13 +63,13 @@ function ShareDialogBody({ spaceId }: { spaceId?: string }) {
     const { doc, denied } = useMembersDoc(projectId);
     if (denied) {
         return (
-            <p className="text-sm text-gray-500">
+            <p className="text-sm text-fg-muted">
                 Only the owner of this project can share it.
             </p>
         );
     }
     if (!doc) {
-        return <p className="text-sm text-gray-400">Loading...</p>;
+        return <p className="text-sm text-fg-subtle">Loading...</p>;
     }
     return <ShareDialogContent membersDoc={doc} spaceId={spaceId} />;
 }
@@ -114,21 +118,17 @@ function ShareDialogContent({
     return (
         <div className="space-y-6">
             <div>
-                <p className="text-sm text-gray-600 mb-4">
+                <p className="text-sm text-fg-muted mb-4">
                     {spaceId
                         ? 'Create a share link to let others view this space. Anyone with the link can view the conversation in read-only mode.'
                         : 'Create a share link to let others view this project. Anyone with the link can view all of its spaces, including ones created later, in read-only mode.'}
                 </p>
-                <button
-                    type="button"
-                    onClick={handleCreate}
-                    className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors"
-                >
-                    <Link className="w-4 h-4" />
+                <Button variant="primary" onClick={handleCreate}>
+                    <Link className="w-4 h-4" aria-hidden="true" />
                     Create share link
-                </button>
+                </Button>
                 {error && (
-                    <p role="alert" className="mt-3 text-sm text-red-600">
+                    <p role="alert" className="mt-3 text-sm text-danger-fg">
                         {error}
                     </p>
                 )}
@@ -136,7 +136,7 @@ function ShareDialogContent({
 
             {links.length > 0 ? (
                 <div>
-                    <h3 className="text-sm font-medium text-gray-700 mb-3">
+                    <h3 className="text-sm font-medium text-fg mb-3">
                         Active share links
                     </h3>
                     <div className="space-y-2">
@@ -151,7 +151,7 @@ function ShareDialogContent({
                     </div>
                 </div>
             ) : (
-                <p className="text-sm text-gray-400 italic">
+                <p className="text-sm text-fg-subtle italic">
                     No active share links. Create one to share this {what}.
                 </p>
             )}
@@ -184,37 +184,35 @@ function ShareLinkRow({
     };
 
     return (
-        <div className="flex items-center gap-2 p-3 bg-gray-50 rounded-lg border border-gray-200">
-            <div className="flex-1 min-w-0">
-                <div className="text-xs font-mono text-gray-500 truncate">
+        <Card variant="sunken" className="flex items-center gap-1">
+            <div className="flex-1 min-w-0 mr-1">
+                <div className="text-xs font-mono text-fg-muted truncate">
                     {url}
                 </div>
                 <div className="mt-1 flex items-center gap-2">
-                    <span className="inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-full bg-gray-100 text-gray-600">
-                        {link.allowWrites ? 'Can edit' : 'Read-only'}
-                    </span>
+                    <Badge>{link.allowWrites ? 'Can edit' : 'Read-only'}</Badge>
                 </div>
             </div>
-            <button
-                type="button"
+            <IconButton
+                label={copied ? 'Copied!' : 'Copy link'}
                 onClick={handleCopy}
-                className="p-2 rounded-lg text-gray-500 hover:text-gray-700 hover:bg-gray-200 transition-colors"
-                title={copied ? 'Copied!' : 'Copy link'}
             >
                 {copied ? (
-                    <Check className="w-4 h-4 text-green-600" />
+                    <Check
+                        className="w-4 h-4 text-success-fg"
+                        aria-hidden="true"
+                    />
                 ) : (
-                    <Copy className="w-4 h-4" />
+                    <Copy className="w-4 h-4" aria-hidden="true" />
                 )}
-            </button>
-            <button
-                type="button"
+            </IconButton>
+            <IconButton
+                label="Revoke link"
+                tone="danger"
                 onClick={() => onRevoke(link.key)}
-                className="p-2 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors"
-                title="Revoke link"
             >
-                <Trash2 className="w-4 h-4" />
-            </button>
-        </div>
+                <Trash2 className="w-4 h-4" aria-hidden="true" />
+            </IconButton>
+        </Card>
     );
 }

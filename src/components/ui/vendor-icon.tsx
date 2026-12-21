@@ -88,6 +88,28 @@ const VENDOR_ICONS: Record<string, string> = {
     'zai-org': zai,
 };
 
+/**
+ * Icons that are black shapes without colors of their own. Themes may
+ * filter them to keep them visible.
+ */
+const MONO_ICONS = new Set<string>([
+    ai21,
+    anthropic,
+    ibm,
+    inception,
+    liquid,
+    moonshot,
+    nousresearch,
+    openai,
+    openrouter,
+    perceptron,
+    reka,
+    relace,
+    xai,
+    xiaomi,
+    zai,
+]);
+
 interface VendorIconProps {
     vendor?: string;
     className?: string;
@@ -104,7 +126,12 @@ export function VendorIcon({ vendor, className }: VendorIconProps) {
                 src={icon}
                 alt={vendor}
                 title={vendor}
-                className={cn('w-4 h-4 shrink-0', className)}
+                className={cn(
+                    'w-4 h-4 shrink-0',
+                    MONO_ICONS.has(icon) &&
+                        '[filter:var(--mono-icon-filter,none)]',
+                    className,
+                )}
             />
         );
     }
@@ -112,8 +139,8 @@ export function VendorIcon({ vendor, className }: VendorIconProps) {
         <span
             title={vendor}
             className={cn(
-                'w-4 h-4 shrink-0 rounded-full bg-gray-200 text-gray-600',
-                'flex items-center justify-center text-[0.625rem] font-semibold uppercase',
+                'w-4 h-4 shrink-0 rounded-full bg-fill text-fg-muted',
+                'flex items-center justify-center text-2xs font-semibold uppercase',
                 className,
             )}
         >

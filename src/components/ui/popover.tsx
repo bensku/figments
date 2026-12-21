@@ -7,6 +7,7 @@ import {
     useState,
 } from 'react';
 import { cn } from '@/utils/cn';
+import { FLOATING_PANEL } from './styles';
 
 interface PopoverProps {
     /**
@@ -66,7 +67,8 @@ export function Popover({
         <div
             ref={ref}
             className={cn(
-                'absolute left-0 z-50 bg-white rounded-lg shadow-lg border border-gray-200',
+                'absolute left-0 z-50',
+                FLOATING_PANEL,
                 openUpward ? 'bottom-full mb-1' : 'top-full mt-1',
                 className,
             )}

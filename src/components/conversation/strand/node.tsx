@@ -3,16 +3,20 @@ import { useQuery, useRow } from '@bensku/y-query-react';
 import { Crosshair, RefreshCw, Sparkles, Trash2 } from 'lucide-react';
 import { memo, useEffect, useRef, useState } from 'react';
 import {
-    sourceBadgeStyles,
+    sourceBadgeColors,
     sourceLabels,
 } from '@/components/settings/persona/constants';
+import { Badge } from '@/components/ui/badge';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { IconButton } from '@/components/ui/icon-button';
+import { PersonaDot } from '@/components/ui/persona-dot';
+import { FLOATING_PANEL, MENU_ITEM } from '@/components/ui/styles';
 import { useSpace, useSpaceDoc } from '@/context/space';
 import { useAvailablePersonas } from '@/hooks/useAvailablePersonas';
 import { usePersona } from '@/hooks/usePersonas';
 import { sendMessage } from '@/sync/hocuspocus';
 import { deleteNodeWithDescendants, NodeTable } from '@/tables/node';
-import { hashStringToHue } from '@/utils/colors';
+import { authorColor } from '@/utils/colors';
 import { NodeFragmentList } from './fragment-list';
 import { NodeMetricsFooter } from './metrics';
 
@@ -62,12 +66,6 @@ export const StrandNode = memo(function StrandNode({
     const canRegenerate = isLlm && provider !== null && !readOnly;
     const canGenerateReply =
         isUser && !hasChildren && provider !== null && !readOnly;
-
-    // Generate hue from author name for LLM nodes (same as tree view)
-    const llmHue = !isUser ? hashStringToHue(node.author || 'default') : 0;
-
-    // Color for selected indicator border (same as dot indicator)
-    const indicatorColor = isUser ? '#60a5fa' : `hsl(${llmHue}, 60%, 55%)`;
 
     const handleGenerateReply = (personaKey: string) => {
         if (!provider) return;
@@ -127,6 +125,7 @@ export const StrandNode = memo(function StrandNode({
         // biome-ignore lint/a11y/noStaticElementInteractions: Hover tracking only
         <div
             className="relative"
+            style={authorColor(isUser, node.author)}
             onMouseEnter={() => setIsHovered(true)}
             onMouseLeave={() => setIsHovered(false)}
         >
@@ -143,51 +142,23 @@ export const StrandNode = memo(function StrandNode({
                         selectNode(id);
                     }
                 }}
-                className={`min-w-0 py-2 text-left rounded transition-colors ${
+                className={`min-w-0 py-2 text-left rounded-inner transition-colors ${
                     selected
-                        ? 'border-l-4 pl-3'
+                        ? 'border-l-4 border-tint-solid pl-3'
                         : focused
-                          ? 'border-l-2 border-dashed pl-3.5'
-                          : 'hover:bg-gray-50 cursor-pointer pl-4'
+                          ? 'border-l-2 border-dashed border-tint-solid/50 pl-3.5'
+                          : 'hover:bg-hover cursor-pointer pl-4'
                 }`}
-                style={
-                    selected
-                        ? { borderLeftColor: indicatorColor }
-                        : focused
-                          ? { borderLeftColor: `${indicatorColor}80` } // 50% opacity
-                          : undefined
-                }
             >
                 {/* Header: role label + streaming indicator */}
                 <div className="flex items-center gap-2 mb-2">
-                    <span
-                        className="inline-flex items-center gap-1.5 text-xs font-medium"
-                        style={{
-                            color: isUser
-                                ? '#2563eb'
-                                : `hsl(${llmHue}, 70%, 35%)`,
-                        }}
-                    >
-                        <span
-                            className="w-1.5 h-1.5 rounded-full"
-                            style={{
-                                backgroundColor: isUser
-                                    ? '#60a5fa'
-                                    : `hsl(${llmHue}, 60%, 55%)`,
-                            }}
-                        />
+                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-tint-fg">
+                        <span className="w-1.5 h-1.5 rounded-full bg-tint-solid" />
                         {isUser ? 'You' : persona?.title || 'Assistant'}
                     </span>
                     {!node.completed && (
-                        <span className="flex items-center gap-1 text-xs text-gray-400">
-                            <span
-                                className="animate-pulse"
-                                style={{
-                                    color: isUser
-                                        ? '#60a5fa'
-                                        : `hsl(${llmHue}, 60%, 55%)`,
-                                }}
-                            >
+                        <span className="flex items-center gap-1 text-xs text-fg-subtle">
+                            <span className="animate-pulse text-tint-solid">
                                 ●
                             </span>
                             typing
@@ -208,20 +179,20 @@ export const StrandNode = memo(function StrandNode({
                     {/* Generate reply button - user messages with no children only */}
                     {canGenerateReply && (
                         <div className="relative">
-                            <button
-                                type="button"
+                            <IconButton
+                                variant="raised"
+                                tone="accent"
+                                label="Generate reply"
                                 onClick={(e) => {
                                     e.stopPropagation();
                                     setShowPersonaPicker(!showPersonaPicker);
                                 }}
-                                className="p-1.5 bg-white/90 hover:bg-purple-100 rounded-full text-gray-400 hover:text-purple-600 transition-colors shadow-sm border border-gray-200"
-                                title="Generate reply"
                             >
                                 <Sparkles
                                     className="w-4 h-4"
                                     aria-hidden="true"
                                 />
-                            </button>
+                            </IconButton>
                             {/* Persona picker dropdown */}
                             {showPersonaPicker && (
                                 <PersonaPicker
@@ -234,44 +205,44 @@ export const StrandNode = memo(function StrandNode({
                     )}
                     {/* Regenerate button - LLM messages only */}
                     {canRegenerate && (
-                        <button
-                            type="button"
+                        <IconButton
+                            variant="raised"
+                            tone="accent"
+                            label="Regenerate response"
                             onClick={(e) => {
                                 e.stopPropagation();
                                 handleRegenerateClick();
                             }}
-                            className="p-1.5 bg-white/90 hover:bg-blue-100 rounded-full text-gray-400 hover:text-blue-600 transition-colors shadow-sm border border-gray-200"
-                            title="Regenerate response"
                         >
                             <RefreshCw className="w-4 h-4" aria-hidden="true" />
-                        </button>
+                        </IconButton>
                     )}
                     {/* Delete button */}
                     {!readOnly && (
-                        <button
-                            type="button"
+                        <IconButton
+                            variant="raised"
+                            tone="danger"
+                            label="Delete message"
                             onClick={(e) => {
                                 e.stopPropagation();
                                 setShowDeleteConfirm(true);
                             }}
-                            className="p-1.5 bg-white/90 hover:bg-red-100 rounded-full text-gray-400 hover:text-red-600 transition-colors shadow-sm border border-gray-200"
-                            title="Delete message"
                         >
                             <Trash2 className="w-4 h-4" aria-hidden="true" />
-                        </button>
+                        </IconButton>
                     )}
                     {/* Focus button */}
-                    <button
-                        type="button"
+                    <IconButton
+                        variant="raised"
+                        tone="accent"
+                        label="Focus on this branch"
                         onClick={(e) => {
                             e.stopPropagation();
                             focusNode(id);
                         }}
-                        className="p-1.5 bg-white/90 hover:bg-blue-100 rounded-full text-gray-400 hover:text-blue-600 transition-colors shadow-sm border border-gray-200"
-                        title="Focus on this branch"
                     >
                         <Crosshair className="w-4 h-4" aria-hidden="true" />
-                    </button>
+                    </IconButton>
                 </div>
             )}
 
@@ -346,16 +317,16 @@ function PersonaPicker({
     return (
         <div
             ref={dropdownRef}
-            className="absolute right-0 top-full mt-1 w-56 bg-white rounded-lg shadow-lg border border-gray-200 py-1 z-20"
+            className={`absolute right-0 top-full mt-1 w-56 p-1 z-20 ${FLOATING_PANEL}`}
             onClick={(e) => e.stopPropagation()}
             onKeyDown={() => {}}
             role="menu"
         >
-            <div className="px-3 py-1.5 text-xs font-medium text-gray-500 border-b border-gray-100">
+            <div className="px-control-x py-1.5 text-xs font-medium text-fg-muted">
                 Generate reply with...
             </div>
             {personas.length === 0 ? (
-                <div className="px-3 py-2 text-sm text-gray-500">
+                <div className="px-control-x py-2 text-sm text-fg-muted">
                     No personas available
                 </div>
             ) : (
@@ -364,23 +335,24 @@ function PersonaPicker({
                         key={persona.key}
                         type="button"
                         onClick={() => onSelect(persona.key)}
-                        className="w-full flex items-center gap-2 px-3 py-2 text-sm hover:bg-gray-50 text-left"
+                        className={`${MENU_ITEM} text-fg hover:bg-hover`}
                         role="menuitem"
                     >
+                        <PersonaDot persona={persona.key} />
                         <span className="font-medium truncate flex-1">
                             {persona.title || persona.key}
                         </span>
-                        <span
-                            className={`px-1.5 py-0.5 text-xs font-medium rounded-full ${
-                                sourceBadgeStyles[
-                                    source as keyof typeof sourceBadgeStyles
-                                ] ?? 'bg-gray-100 text-gray-600'
-                            }`}
+                        <Badge
+                            color={
+                                sourceBadgeColors[
+                                    source as keyof typeof sourceBadgeColors
+                                ]
+                            }
                         >
                             {sourceLabels[
                                 source as keyof typeof sourceLabels
                             ] ?? source}
-                        </span>
+                        </Badge>
                     </button>
                 ))
             )}

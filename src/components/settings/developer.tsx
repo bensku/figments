@@ -2,16 +2,13 @@ import { useRow } from '@bensku/y-query-react';
 import { useState } from 'react';
 import type * as Y from 'yjs';
 import type { DigestReportResponse } from '@/api/project';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { FieldDescription } from '@/components/ui/field';
 import { useProject } from '@/context/project';
 import { isDigestStale, SpaceTable } from '@/tables/project';
 import { apiRequest } from '@/utils/api';
-import {
-    Button,
-    FieldDescription,
-    PaneContent,
-    PaneHeader,
-    SettingsSection,
-} from './ui';
+import { PaneContent, PaneHeader, SettingsSection } from './ui';
 
 interface DeveloperSettingsProps {
     projectDoc: Y.Doc;
@@ -80,12 +77,12 @@ function DigestSection({ projectDoc, spaceId }: DeveloperSettingsProps) {
     return (
         <SettingsSection title="Space summary">
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-                <dt className="text-gray-500">Title</dt>
+                <dt className="text-fg-muted">Title</dt>
                 <dd>
                     {space.title || (
-                        <span className="text-gray-400 italic">none</span>
+                        <span className="text-fg-subtle italic">none</span>
                     )}
-                    <span className="ml-2 text-gray-500">
+                    <span className="ml-2 text-fg-muted">
                         (
                         {space.titleGenerated === undefined
                             ? 'source unknown'
@@ -95,44 +92,44 @@ function DigestSection({ projectDoc, spaceId }: DeveloperSettingsProps) {
                         )
                     </span>
                 </dd>
-                <dt className="text-gray-500">Last active</dt>
+                <dt className="text-fg-muted">Last active</dt>
                 <dd>{formatTime(space.lastActiveAt)}</dd>
-                <dt className="text-gray-500">Summarized</dt>
+                <dt className="text-fg-muted">Summarized</dt>
                 <dd>
                     {formatTime(digest?.updatedAt)}
                     {isDigestStale(space) && (
-                        <span className="ml-2 text-amber-700">(stale)</span>
+                        <span className="ml-2 text-warning-fg">(stale)</span>
                     )}
                 </dd>
-                <dt className="text-gray-500">Gist</dt>
-                <dd className="text-gray-800">
+                <dt className="text-fg-muted">Gist</dt>
+                <dd className="text-fg">
                     {digest?.gist ?? (
-                        <span className="text-gray-400 italic">none</span>
+                        <span className="text-fg-subtle italic">none</span>
                     )}
                 </dd>
-                <dt className="text-gray-500">Threads</dt>
+                <dt className="text-fg-muted">Threads</dt>
                 <dd>
                     {digest && digest.threads.length > 0 ? (
                         <ol className="list-decimal pl-5 space-y-1">
                             {digest.threads.map((thread) => (
                                 <li key={thread.node}>
-                                    <span className="font-medium text-gray-800">
+                                    <span className="font-medium text-fg">
                                         {thread.title || 'Untitled'}
                                     </span>
                                     {thread.summary && (
-                                        <span className="text-gray-600">
+                                        <span className="text-fg-muted">
                                             {' '}
                                             — {thread.summary}
                                         </span>
                                     )}
-                                    <code className="ml-1 text-xs text-gray-400">
+                                    <code className="ml-1 text-xs text-fg-subtle">
                                         {thread.node}
                                     </code>
                                 </li>
                             ))}
                         </ol>
                     ) : (
-                        <span className="text-gray-400 italic">none</span>
+                        <span className="text-fg-subtle italic">none</span>
                     )}
                 </dd>
             </dl>
@@ -159,12 +156,12 @@ function DigestSection({ projectDoc, spaceId }: DeveloperSettingsProps) {
 function ReportView({ report }: { report: DigestReportResponse }) {
     const seconds = (report.duration / 1000).toFixed(1);
     return (
-        <div className="rounded-md border border-gray-200 bg-gray-50 p-3 text-sm space-y-1">
+        <Card variant="sunken" className="text-sm space-y-1">
             <p
                 className={
                     report.status === 'failed'
-                        ? 'text-red-700 font-medium'
-                        : 'text-gray-800 font-medium'
+                        ? 'text-danger-fg font-medium'
+                        : 'text-fg font-medium'
                 }
             >
                 {
@@ -177,16 +174,16 @@ function ReportView({ report }: { report: DigestReportResponse }) {
                 }
             </p>
             {report.error && (
-                <pre className="whitespace-pre-wrap text-xs text-red-700">
+                <pre className="whitespace-pre-wrap text-xs text-danger-fg">
                     {report.error}
                 </pre>
             )}
             {report.title && (
-                <p className="text-gray-700">Retitled: {report.title}</p>
+                <p className="text-fg">Retitled: {report.title}</p>
             )}
-            {report.note && <p className="text-amber-700">{report.note}</p>}
+            {report.note && <p className="text-warning-fg">{report.note}</p>}
             {(report.features !== undefined || report.usage) && (
-                <p className="text-gray-600">
+                <p className="text-fg-muted">
                     Features: {report.features || 'provider defaults'}
                     {report.usage && (
                         <>
@@ -201,15 +198,15 @@ function ReportView({ report }: { report: DigestReportResponse }) {
             )}
             {report.input !== undefined && (
                 <details>
-                    <summary className="cursor-pointer text-gray-600">
+                    <summary className="cursor-pointer text-fg-muted">
                         Model input ({report.input.length.toLocaleString()}{' '}
                         characters)
                     </summary>
-                    <pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap text-xs text-gray-700 bg-white border border-gray-200 rounded p-2">
+                    <pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap text-xs text-fg bg-surface border border-line rounded-inner p-2">
                         {report.input}
                     </pre>
                 </details>
             )}
-        </div>
+        </Card>
     );
 }

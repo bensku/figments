@@ -1,0 +1,112 @@
+/*
+ * Styles of content written by users and models: Markdown (the prose class
+ * of Tailwind's typography plugin) and code in it (highlight.js). Colors and
+ * fonts come from the theme.
+ */
+
+.prose {
+    --tw-prose-body: var(--color-fg);
+    --tw-prose-headings: var(--color-fg);
+    --tw-prose-lead: var(--color-fg-muted);
+    --tw-prose-links: var(--color-link);
+    --tw-prose-bold: var(--color-fg);
+    --tw-prose-counters: var(--color-fg-muted);
+    --tw-prose-bullets: var(--color-fg-subtle);
+    --tw-prose-hr: var(--color-line);
+    --tw-prose-quotes: var(--color-fg);
+    --tw-prose-quote-borders: var(--color-line-strong);
+    --tw-prose-captions: var(--color-fg-muted);
+    --tw-prose-kbd: var(--color-fg);
+    --tw-prose-kbd-shadows: var(--color-fg);
+    --tw-prose-code: var(--color-fg);
+    --tw-prose-pre-code: --theme(--color-code-fg);
+    --tw-prose-pre-bg: --theme(--color-code-surface);
+    --tw-prose-th-borders: var(--color-line-strong);
+    --tw-prose-td-borders: var(--color-line);
+
+    font-family: --theme(--font-prose);
+}
+
+/* Small prose, e.g. thinking of models, keeps its own size */
+.prose:not(.prose-sm) {
+    font-size: --theme(--text-prose);
+    line-height: --theme(--text-prose--line-height);
+}
+
+.prose pre {
+    border-radius: var(--radius-control);
+}
+
+/* Syntax highlighting; classes are from highlight.js */
+
+.hljs-doctag,
+.hljs-keyword,
+.hljs-meta .hljs-keyword,
+.hljs-template-tag,
+.hljs-template-variable,
+.hljs-type,
+.hljs-variable.language_,
+.hljs-name,
+.hljs-selector-tag,
+.hljs-selector-pseudo {
+    color: var(--color-syntax-keyword);
+}
+
+.hljs-title,
+.hljs-title.class_,
+.hljs-title.class_.inherited__,
+.hljs-title.function_ {
+    color: var(--color-syntax-function);
+}
+
+.hljs-attr,
+.hljs-attribute,
+.hljs-literal,
+.hljs-meta,
+.hljs-number,
+.hljs-operator,
+.hljs-variable,
+.hljs-selector-attr,
+.hljs-selector-class,
+.hljs-selector-id,
+.hljs-section {
+    color: var(--color-syntax-number);
+}
+
+.hljs-regexp,
+.hljs-string,
+.hljs-meta .hljs-string {
+    color: var(--color-syntax-string);
+}
+
+.hljs-built_in,
+.hljs-symbol,
+.hljs-bullet {
+    color: var(--color-syntax-variable);
+}
+
+.hljs-comment,
+.hljs-quote,
+.hljs-code,
+.hljs-formula {
+    color: --theme(--color-syntax-comment);
+}
+
+.hljs-section,
+.hljs-strong {
+    font-weight: bold;
+}
+
+.hljs-emphasis {
+    font-style: italic;
+}
+
+.hljs-addition {
+    color: var(--color-success-fg);
+    background-color: --theme(--color-success-subtle);
+}
+
+.hljs-deletion {
+    color: var(--color-danger-fg);
+    background-color: --theme(--color-danger-subtle);
+}

@@ -1,9 +1,17 @@
+import type { PaletteColor } from '@/utils/colors';
 import type { PersonaSource } from './persona-card';
 
-export const sourceBadgeStyles: Record<PersonaSource, string> = {
-    instance: 'bg-gray-100 text-gray-600',
-    project: 'bg-blue-100 text-blue-600',
-    space: 'bg-green-100 text-green-600',
+/**
+ * Colors of badges that tell where a preset comes from. Instance presets
+ * are there by default, so their badges are left without a color.
+ */
+export const sourceBadgeColors: Record<
+    PersonaSource,
+    PaletteColor | undefined
+> = {
+    instance: undefined,
+    project: 6,
+    space: 7,
 };
 
 export const sourceLabels: Record<PersonaSource, string> = {

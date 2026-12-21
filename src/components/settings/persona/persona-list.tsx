@@ -62,11 +62,11 @@ export function PersonaList({
 
     if (isEmpty) {
         return (
-            <div className="flex flex-col items-center justify-center py-12 text-gray-500">
+            <div className="flex flex-col items-center justify-center py-12 text-fg-muted">
                 <Bot
                     width="48"
                     height="48"
-                    className="mb-4 text-gray-300"
+                    className="mb-4 text-fg-subtle"
                     aria-hidden="true"
                 />
                 <p className="text-sm">
@@ -74,7 +74,7 @@ export function PersonaList({
                         ? `No ${typeLabel} in this space`
                         : `No project ${typeLabel} yet`}
                 </p>
-                <p className="text-xs text-gray-400 mt-1">
+                <p className="text-xs text-fg-subtle mt-1">
                     Create a new {personaType} to get started
                 </p>
             </div>

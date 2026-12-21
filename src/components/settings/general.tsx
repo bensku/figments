@@ -1,19 +1,26 @@
 /** biome-ignore-all lint/style/noNonNullAssertion: settings are not actually nullable, since they have default values */
 import { useRow } from '@bensku/y-query-react';
 import type * as Y from 'yjs';
+import {
+    CheckboxField,
+    RadioField,
+    type RadioOption,
+    ResetButton,
+    SegmentedField,
+    type SegmentFieldOption,
+} from '@/components/ui/field';
 import { PRIVACY_LEVELS, PrivacyBadge } from '@/components/ui/privacy-badge';
 import type { ModelPrivacy } from '@/config/schema';
 import { DEFAULT_MIN_PRIVACY } from '@/llm/privacy';
 import { UserSettingsTable, updateUserSettings } from '@/tables/user';
 import {
-    CheckboxField,
-    PaneContent,
-    PaneHeader,
-    RadioField,
-    type RadioOption,
-    ResetButton,
-    SettingsSection,
-} from './ui';
+    DENSITIES,
+    type Density,
+    parseTheme,
+    THEMES,
+    type ThemeChoice,
+} from '@/theme/appearance';
+import { PaneContent, PaneHeader, SettingsSection } from './ui';
 
 interface GeneralSettingsProps {
     userDoc: Y.Doc;
@@ -50,6 +57,19 @@ const MIN_PRIVACY_OPTIONS: RadioOption<ModelPrivacy | 'any'>[] = [
         badge: <PrivacyBadge privacy={value} compact />,
     })),
 ];
+
+const THEME_OPTIONS: SegmentFieldOption<ThemeChoice>[] = [
+    {
+        value: 'system',
+        label: 'System',
+        description: 'Light or dark, whichever your device uses',
+    },
+    ...THEMES.map((theme) => ({ value: theme.id, label: theme.label })),
+];
+
+const DENSITY_OPTIONS: SegmentFieldOption<Density>[] = DENSITIES.map(
+    (density) => ({ value: density.id, label: density.label }),
+);
 
 const DEFAULT_SETTINGS = UserSettingsTable.type.parse({ key: 'settings' });
 
@@ -89,6 +109,24 @@ export function GeneralSettings({ userDoc }: GeneralSettingsProps) {
         <div className="flex flex-col h-full">
             <PaneHeader title="General" />
             <PaneContent>
+                <SettingsSection>
+                    {/* AppearanceSync applies these when they change */}
+                    <SegmentedField
+                        name="theme"
+                        label="Theme"
+                        value={parseTheme(settings.theme)}
+                        onChange={(v) => updateSetting('theme', v)}
+                        options={THEME_OPTIONS}
+                    />
+                    <SegmentedField
+                        name="density"
+                        label="Density"
+                        value={settings.density!}
+                        onChange={(v) => updateSetting('density', v)}
+                        options={DENSITY_OPTIONS}
+                    />
+                </SettingsSection>
+
                 <SettingsSection>
                     <CheckboxField
                         id="showReplySuggestions"

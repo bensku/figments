@@ -1,3 +1,10 @@
+import {
+    CheckboxField,
+    Field,
+    InlineField,
+    ResetButton,
+} from '@/components/ui/field';
+import { Textarea, TextInput } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import type {
     ChoicefulFeature,
@@ -6,9 +13,7 @@ import type {
     SimpleFeature,
     TextFeature,
 } from '@/llm/feature';
-import { cn } from '@/utils/cn';
-import { INPUT_WIDTHS, inputClass } from '../styles';
-import { CheckboxField, Field, InlineField, ResetButton } from '../ui';
+import { INPUT_WIDTHS } from '../styles';
 import { CollapsibleTextarea } from './collapsible-textarea';
 
 interface ToggleFeatureControlProps {
@@ -104,18 +109,16 @@ export function RangeFeatureControl({
                 />
             }
         >
-            <input
+            <TextInput
                 id={`feature-${feature.id}`}
                 type="number"
+                size="sm"
                 value={value}
                 onChange={(e) => onChange(Number(e.target.value))}
                 min={feature.min}
                 max={feature.max}
                 disabled={disabled || !available}
-                className={cn(
-                    INPUT_WIDTHS.NUMBER,
-                    inputClass('sm', disabled || !available),
-                )}
+                className={INPUT_WIDTHS.NUMBER}
             />
         </InlineField>
     );
@@ -240,27 +243,23 @@ export function TextFeatureControl({
             }
         >
             {feature.multiline ? (
-                <textarea
+                <Textarea
                     id={`feature-${feature.id}`}
                     value={value}
                     onChange={(e) => onChange(e.target.value)}
                     disabled={inactive}
                     placeholder={feature.placeholder}
                     rows={2}
-                    className={cn(
-                        'block w-full resize-none overflow-hidden',
-                        inputClass('md', inactive),
-                    )}
+                    className="w-full resize-none overflow-hidden"
                 />
             ) : (
-                <input
+                <TextInput
                     id={`feature-${feature.id}`}
-                    type="text"
                     value={value}
                     onChange={(e) => onChange(e.target.value)}
                     disabled={inactive}
                     placeholder={feature.placeholder}
-                    className={cn('block w-full', inputClass('md', inactive))}
+                    className="w-full"
                 />
             )}
         </Field>

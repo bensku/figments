@@ -1,7 +1,8 @@
 import type { Row } from '@bensku/y-query';
 import { usePersona } from '@/hooks/usePersonas';
 import type { NodeTable } from '@/tables/node';
-import { hashStringToHue } from '@/utils/colors';
+import { cn } from '@/utils/cn';
+import { authorColor } from '@/utils/colors';
 
 interface TimelineMarkerProps {
     node: Row<typeof NodeTable>;
@@ -17,41 +18,32 @@ export function TimelineMarker({
     isSelected,
 }: TimelineMarkerProps) {
     const isUser = node.role === 'user';
-    const hue = isUser ? 220 : hashStringToHue(node.author || 'default');
-    const markerColor = isUser ? '#60a5fa' : `hsl(${hue}, 60%, 55%)`;
+    // Selected marker has a ring around it; what is behind the marker shows
+    // between them
+    const marker = cn(
+        'bg-tint-solid',
+        isSelected && 'outline-2 outline-offset-2 outline-tint-solid',
+    );
 
     return (
         <div className="relative h-full w-full flex justify-center">
             {/* The marker - positioned at top */}
-            <div className="absolute top-0 left-1/2 -translate-x-1/2 z-10">
+            <div
+                className="absolute top-0 left-1/2 -translate-x-1/2 z-10"
+                style={authorColor(isUser, node.author)}
+            >
                 {hasSiblings ? (
                     // Diamond marker for nodes with siblings
-                    <div
-                        className="w-3 h-3 rotate-45"
-                        style={{
-                            backgroundColor: markerColor,
-                            boxShadow: isSelected
-                                ? `0 0 0 2px white, 0 0 0 4px ${markerColor}`
-                                : undefined,
-                        }}
-                    />
+                    <div className={cn('w-3 h-3 rotate-45', marker)} />
                 ) : (
                     // Dot marker for regular nodes
-                    <div
-                        className="w-2 h-2 rounded-full"
-                        style={{
-                            backgroundColor: markerColor,
-                            boxShadow: isSelected
-                                ? `0 0 0 2px white, 0 0 0 4px ${markerColor}`
-                                : undefined,
-                        }}
-                    />
+                    <div className={cn('w-2 h-2 rounded-full', marker)} />
                 )}
             </div>
 
             {/* Line extending from marker to bottom */}
             {!isLast && (
-                <div className="absolute top-3 bottom-0 left-1/2 w-0.5 -translate-x-1/2 bg-gray-300" />
+                <div className="absolute top-3 bottom-0 left-1/2 w-0.5 -translate-x-1/2 bg-line-strong" />
             )}
         </div>
     );
@@ -96,25 +88,21 @@ function AlternativeCard({
 }) {
     const persona = usePersona(sibling.author);
     const isUser = sibling.role === 'user';
-    const hue = isUser ? 220 : hashStringToHue(sibling.author || 'default');
-    const dotColor = isUser ? '#93c5fd' : `hsl(${hue}, 50%, 65%)`;
 
     return (
         <button
             type="button"
             onClick={onClick}
-            className="w-full px-2 py-1.5 text-left text-xs rounded-lg border border-gray-200 hover:border-blue-300 hover:bg-blue-50/50 transition-colors group"
+            className="w-full px-2 py-1.5 text-left text-xs rounded-control border border-line hover:border-line-strong hover:bg-hover transition-colors focus-visible:focus-ring"
+            style={authorColor(isUser, sibling.author)}
         >
             <div className="flex items-center gap-1.5">
-                <span
-                    className="w-1.5 h-1.5 rounded-full flex-shrink-0"
-                    style={{ backgroundColor: dotColor }}
-                />
-                <span className="text-gray-600 font-medium truncate group-hover:text-gray-800">
+                <span className="w-1.5 h-1.5 rounded-full flex-shrink-0 bg-tint-solid" />
+                <span className="text-tint-fg font-medium truncate">
                     {isUser ? 'You' : persona?.title || 'Assistant'}
                 </span>
             </div>
-            <div className="text-gray-500 truncate mt-0.5 pl-3">
+            <div className="text-fg-muted truncate mt-0.5 pl-3">
                 {sibling.summary || 'No summary'}
             </div>
         </button>

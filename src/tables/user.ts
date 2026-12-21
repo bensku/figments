@@ -70,6 +70,22 @@ export const UserSettingsTable = table(
             .union([ModelPrivacy, z.literal('any')])
             .default(DEFAULT_MIN_PRIVACY)
             .optional(),
+
+        /**
+         * Id of the theme that the UI is shown in, or system for light or
+         * dark theme, whichever user's device asks for. This is not limited
+         * to themes that exist, so that removing a theme doesn't make
+         * settings of those who used it invalid; they get system instead.
+         */
+        theme: z.string().default('system').optional(),
+
+        /**
+         * How much room things in the UI take.
+         */
+        density: z
+            .enum(['comfortable', 'compact'])
+            .default('comfortable')
+            .optional(),
     }),
 );
 

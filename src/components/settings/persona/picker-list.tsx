@@ -1,7 +1,9 @@
 import { ChevronRight, Search } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Checkbox, TextInput } from '@/components/ui/input';
 import { cn } from '@/utils/cn';
-import { CHECKBOX_CLASS, INPUT_BASE } from '../styles';
 
 export interface PickerItem {
     id: string;
@@ -93,38 +95,28 @@ export function PickerList({
     return (
         <div className="space-y-1.5">
             <div className="flex items-center gap-2">
-                <div className="relative flex-1">
-                    <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400 pointer-events-none" />
-                    <input
-                        type="search"
-                        value={query}
-                        onChange={(e) => setQuery(e.target.value)}
-                        placeholder={`Search ${items.length} ${noun}...`}
-                        aria-label={`Search ${noun}`}
-                        className={cn(
-                            'w-full pl-7 pr-2 py-1 text-xs bg-white',
-                            INPUT_BASE,
-                        )}
-                    />
-                </div>
-                <button
-                    type="button"
+                <TextInput
+                    type="search"
+                    size="sm"
+                    icon={<Search className="w-full h-full" />}
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder={`Search ${items.length} ${noun}...`}
+                    aria-label={`Search ${noun}`}
+                    className="flex-1"
+                />
+                <Button
+                    size="sm"
                     aria-pressed={selectedOnly}
                     onClick={() => setSelectedOnly(!selectedOnly)}
-                    className={cn(
-                        'px-2 py-1 text-xs rounded-md border whitespace-nowrap',
-                        selectedOnly
-                            ? 'bg-blue-50 border-blue-300 text-blue-700'
-                            : 'border-gray-300 text-gray-600 hover:bg-gray-50',
-                    )}
                 >
                     {selectedCount} selected
-                </button>
+                </Button>
             </div>
 
-            <div className="border border-gray-200 rounded-md divide-y divide-gray-100 max-h-72 overflow-y-auto">
+            <div className="border border-line rounded-control divide-y divide-line max-h-72 overflow-y-auto">
                 {visible.length === 0 && (
-                    <p className="px-2 py-3 text-xs text-gray-400 text-center">
+                    <p className="px-2 py-3 text-xs text-fg-subtle text-center">
                         {selectedOnly && !needle
                             ? `No ${noun} selected.`
                             : `No matching ${noun}.`}
@@ -138,9 +130,8 @@ export function PickerList({
                             {/* Baseline alignment, since name and description
                                 use fonts with different metrics */}
                             <div className="flex items-baseline gap-2 min-w-0">
-                                <input
+                                <Checkbox
                                     id={inputId}
-                                    type="checkbox"
                                     checked={item.checked}
                                     onChange={(e) => {
                                         onToggle(item.id, e.target.checked);
@@ -152,14 +143,11 @@ export function PickerList({
                                         }
                                     }}
                                     disabled={isReadOnly}
-                                    className={cn(
-                                        CHECKBOX_CLASS,
-                                        'self-center',
-                                    )}
+                                    className="self-center"
                                 />
                                 <label
                                     htmlFor={inputId}
-                                    className="text-xs font-medium text-gray-700 font-mono shrink-0 max-w-[50%] truncate"
+                                    className="text-xs font-medium text-fg font-mono shrink-0 max-w-[50%] truncate"
                                 >
                                     {item.name}
                                 </label>
@@ -172,21 +160,21 @@ export function PickerList({
                                     }
                                     className="flex flex-1 items-center gap-2 min-w-0 text-left group"
                                 >
-                                    <span className="flex-1 min-w-0 truncate text-xs text-gray-500">
+                                    <span className="flex-1 min-w-0 truncate text-xs text-fg-muted">
                                         {!open && item.description}
                                     </span>
                                     {item.badges?.map((badge) => (
-                                        <span
+                                        <Badge
                                             key={badge.label}
                                             title={badge.title}
-                                            className="shrink-0 px-1.5 py-0.5 text-[10px] leading-none rounded bg-gray-100 text-gray-600"
+                                            size="sm"
                                         >
                                             {badge.label}
-                                        </span>
+                                        </Badge>
                                     ))}
                                     <ChevronRight
                                         className={cn(
-                                            'w-3.5 h-3.5 shrink-0 text-gray-400 group-hover:text-gray-600 transition-transform',
+                                            'w-3.5 h-3.5 shrink-0 text-fg-subtle group-hover:text-fg transition-transform',
                                             open && 'rotate-90',
                                         )}
                                     />
@@ -194,7 +182,7 @@ export function PickerList({
                             </div>
                             {open && (
                                 <div className="ml-5.5 mt-1 space-y-1.5">
-                                    <p className="text-xs text-gray-500 whitespace-pre-line">
+                                    <p className="text-xs text-fg-muted whitespace-pre-line">
                                         {item.description}
                                     </p>
                                     {item.details}

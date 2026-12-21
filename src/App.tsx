@@ -21,6 +21,7 @@ import { UserProvider, useUser } from './context/user';
 import { ViewProvider } from './context/view';
 import { ProjectTable } from './tables/user';
 import './index.css';
+import { AppearanceSync } from './theme/sync';
 
 export const App = () => {
     const [, sharedProject] = useRoute('/shared/project/:projectId');
@@ -59,7 +60,7 @@ function useLinkToken(): string | null {
 
 function InvalidLink() {
     return (
-        <div className="h-screen flex items-center justify-center text-gray-500">
+        <div className="h-screen flex items-center justify-center text-fg-muted">
             Invalid share link: missing token
         </div>
     );
@@ -150,7 +151,7 @@ function AuthenticatedApp() {
 
     if (!user) {
         return (
-            <div className="h-screen flex items-center justify-center text-gray-400">
+            <div className="h-screen flex items-center justify-center text-fg-subtle">
                 Loading...
             </div>
         );
@@ -164,6 +165,7 @@ function AuthenticatedApp() {
                     displayName={user.displayName}
                     defaultProject={user.defaultProject}
                 >
+                    <AppearanceSync />
                     <ViewProvider>
                         <div className="h-screen flex overflow-hidden">
                             <ProjectRoutes />
@@ -205,7 +207,7 @@ function OpenLastProject() {
     const { userDoc, userSynced, defaultProject } = useUser();
     if (!userDoc || !userSynced) {
         return (
-            <div className="flex-1 flex items-center justify-center text-gray-400">
+            <div className="flex-1 flex items-center justify-center text-fg-subtle">
                 Loading...
             </div>
         );
@@ -262,11 +264,11 @@ function SpaceRoute({
 function ProjectDenied() {
     const { defaultProject } = useUser();
     return (
-        <div className="h-full flex flex-col items-center justify-center gap-3 text-gray-500">
+        <div className="h-full flex flex-col items-center justify-center gap-3 text-fg-muted">
             <p>This project doesn't exist, or you don't have access to it.</p>
             <Link
                 href={`/p/${defaultProject}`}
-                className="text-sm text-blue-600 hover:underline"
+                className="text-sm text-link hover:underline"
             >
                 Open your default project
             </Link>

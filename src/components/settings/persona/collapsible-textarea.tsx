@@ -1,7 +1,7 @@
 import type { RefObject } from 'react';
-import { cn } from '@/utils/cn';
-import { inputClass } from '../styles';
-import { Field, TextButton } from '../ui';
+import { TextButton } from '@/components/ui/button';
+import { Field } from '@/components/ui/field';
+import { Textarea } from '@/components/ui/input';
 
 interface CollapsibleTextareaProps {
     id: string;
@@ -35,7 +35,7 @@ export function CollapsibleTextarea({
     // Show "+ Add" button when collapsed (for editable fields)
     if (!isExpanded && !disabled) {
         return (
-            <TextButton tone="blue" onClick={onExpand}>
+            <TextButton tone="link" onClick={onExpand}>
                 + Add {label}
             </TextButton>
         );
@@ -57,7 +57,7 @@ export function CollapsibleTextarea({
                 )
             }
         >
-            <textarea
+            <Textarea
                 ref={textareaRef}
                 id={id}
                 value={value}
@@ -68,10 +68,7 @@ export function CollapsibleTextarea({
                 disabled={disabled}
                 placeholder={placeholder}
                 rows={2}
-                className={cn(
-                    'block w-full resize-none overflow-hidden',
-                    inputClass('md', disabled),
-                )}
+                className="w-full resize-none overflow-hidden"
             />
         </Field>
     );

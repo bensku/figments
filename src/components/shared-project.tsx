@@ -1,11 +1,10 @@
 import { any } from '@bensku/y-query';
 import { useQuery } from '@bensku/y-query-react';
-import { Link } from 'wouter';
 import type * as Y from 'yjs';
+import { NavItem } from '@/components/ui/nav-item';
 import { useProject } from '@/context/project';
 import { useSpace } from '@/context/space';
 import { SpaceTable, spaceActiveAt } from '@/tables/project';
-import { cn } from '@/utils/cn';
 import { groupByDate } from '@/utils/date-groups';
 import { ConversationView } from './conversation';
 import { SharedHeader, SharedMessage } from './shared-space';
@@ -31,12 +30,12 @@ export function SharedProject({ token }: { token: string }) {
             <div className="flex-1 flex min-h-0">
                 <nav
                     aria-label="Spaces"
-                    className="w-64 shrink-0 overflow-y-auto border-r border-gray-200 bg-gray-50 px-2 pb-2"
+                    className="w-64 shrink-0 overflow-y-auto border-r border-line bg-surface-sunken px-2 pb-2"
                 >
                     {projectDoc && projectSynced ? (
                         <SharedSpaceList doc={projectDoc} token={token} />
                     ) : (
-                        <p className="p-2 text-sm text-gray-400">Loading...</p>
+                        <p className="p-2 text-sm text-fg-subtle">Loading...</p>
                     )}
                 </nav>
                 <main className="flex-1 min-w-0">
@@ -53,11 +52,11 @@ function SharedSpaceList({ doc, token }: { doc: Y.Doc; token: string }) {
     const spaces = useQuery(doc, SpaceTable, () => any(), [], 'content');
 
     if (spaces.length === 0) {
-        return <p className="p-2 text-sm text-gray-400 italic">No spaces</p>;
+        return <p className="p-2 text-sm text-fg-subtle italic">No spaces</p>;
     }
     return groupByDate(spaces, spaceActiveAt, new Date()).map((group) => (
         <section key={group.label}>
-            <h2 className="px-3 pt-4 pb-1 text-xs font-medium text-gray-500">
+            <h2 className="px-control-x pt-4 pb-1 text-xs font-medium text-fg-muted">
                 {group.label}
             </h2>
             <ul>
@@ -65,19 +64,14 @@ function SharedSpaceList({ doc, token }: { doc: Y.Doc; token: string }) {
                     const active = space.key === openSpace;
                     return (
                         <li key={space.key} className="mb-px">
-                            <Link
+                            <NavItem
                                 href={`/shared/project/${projectId}/space/${space.key}?token=${encodeURIComponent(token)}`}
-                                aria-current={active ? 'page' : undefined}
-                                className={cn(
-                                    'block truncate px-3 py-1.5 rounded-lg text-sm transition-colors',
-                                    active
-                                        ? 'bg-blue-100 text-blue-800 font-medium'
-                                        : 'text-gray-700 hover:bg-gray-100',
-                                    !space.title && 'italic text-gray-500',
-                                )}
+                                active={active}
                             >
-                                {space.title || 'Untitled space'}
-                            </Link>
+                                {space.title || (
+                                    <i className="opacity-70">Untitled space</i>
+                                )}
+                            </NavItem>
                         </li>
                     );
                 })}

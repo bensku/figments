@@ -20,10 +20,10 @@ export const JsInputSchema = z.object({ code: z.string() });
 export const LoadSkillInputSchema = z.object({ name: z.string() });
 
 const CODE_CLASS =
-    'text-xs font-mono bg-gray-50 rounded p-2 max-h-64 overflow-y-auto whitespace-pre-wrap break-words text-gray-600';
+    'text-xs font-mono bg-code-surface rounded-control p-2 max-h-64 overflow-y-auto whitespace-pre-wrap break-words text-fg-muted';
 
 function Label({ children }: { children: string }) {
-    return <div className="text-xs text-gray-400 mb-1">{children}</div>;
+    return <div className="text-xs text-fg-subtle mb-1">{children}</div>;
 }
 
 /**
@@ -41,7 +41,7 @@ function isErrorResult(result: unknown): boolean {
 function SandboxOutput({ result }: { result: unknown }) {
     const attachmentUrl = useAttachmentUrl();
     if (result === undefined || result === null) {
-        return <div className="text-xs text-gray-400 italic">Running...</div>;
+        return <div className="text-xs text-fg-subtle italic">Running...</div>;
     }
 
     const files = FileToolOutput.safeParse(result);
@@ -59,7 +59,7 @@ function SandboxOutput({ result }: { result: unknown }) {
                             key={file.attachmentId}
                             src={src}
                             alt={file.filename}
-                            className="max-w-full max-h-96 rounded border border-gray-200"
+                            className="max-w-full max-h-96 rounded-control border border-line"
                         />
                     ) : (
                         <a
@@ -67,7 +67,7 @@ function SandboxOutput({ result }: { result: unknown }) {
                             href={src}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="block text-xs text-blue-500 hover:text-blue-700 hover:underline"
+                            className="block text-xs text-link hover:underline"
                         >
                             {file.filename} ({file.mediaType})
                         </a>
@@ -86,7 +86,7 @@ function SandboxOutput({ result }: { result: unknown }) {
               : JSON.stringify(result, null, 2);
     return (
         <pre
-            className={`${CODE_CLASS} ${isErrorResult(result) ? 'text-red-700 bg-red-50' : ''}`}
+            className={`${CODE_CLASS} ${isErrorResult(result) ? 'text-danger-fg bg-danger-subtle' : ''}`}
         >
             {text}
         </pre>
@@ -106,7 +106,7 @@ export function BashCallRenderer({
             <ToolExpandButton expanded={expanded} onToggle={toggle} muted>
                 <span>Shell</span>
                 {isErrorResult(result) && (
-                    <span className="ml-1 text-red-600">&middot; failed</span>
+                    <span className="ml-1 text-danger-fg">&middot; failed</span>
                 )}
             </ToolExpandButton>
             {expanded && (
@@ -138,7 +138,7 @@ export function JsCallRenderer({
             <ToolExpandButton expanded={expanded} onToggle={toggle} muted>
                 <span>Code</span>
                 {isErrorResult(result) && (
-                    <span className="ml-1 text-red-600">&middot; failed</span>
+                    <span className="ml-1 text-danger-fg">&middot; failed</span>
                 )}
             </ToolExpandButton>
             {expanded && (
@@ -174,11 +174,11 @@ export function LoadSkillCallRenderer({
                 canExpand={hasResult}
             >
                 <span>Skill</span>
-                <span className="ml-1 font-mono text-gray-500">
+                <span className="ml-1 font-mono text-fg-muted">
                     {input.name}
                 </span>
                 {isErrorResult(result) && (
-                    <span className="ml-1 text-red-600">&middot; failed</span>
+                    <span className="ml-1 text-danger-fg">&middot; failed</span>
                 )}
             </ToolExpandButton>
             {expanded && (

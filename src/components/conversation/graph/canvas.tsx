@@ -1,3 +1,4 @@
+import { RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
 import {
     type MouseEvent,
     type ReactNode,
@@ -7,6 +8,7 @@ import {
     useState,
     type WheelEvent,
 } from 'react';
+import { IconButton } from '@/components/ui/icon-button';
 
 interface TreeCanvasProps {
     children: ReactNode;
@@ -148,50 +150,44 @@ export function TreeCanvas({ children, initialCenter }: TreeCanvasProps) {
     }, [initialCenter]);
 
     return (
-        <div className="relative w-full h-full overflow-hidden bg-gray-50">
+        <div className="relative w-full h-full overflow-hidden bg-graph-canvas">
             {/* Controls */}
             <div className="absolute top-2 left-2 z-10 flex gap-1">
-                <button
-                    type="button"
+                <IconButton
+                    variant="raised"
+                    label="Zoom in"
                     onClick={() =>
                         setTransform((t) => ({
                             ...t,
                             scale: Math.min(MAX_SCALE, t.scale * 1.25),
                         }))
                     }
-                    className="w-8 h-8 bg-white border border-gray-300 rounded
-                               hover:bg-gray-100 text-gray-600 font-bold"
-                    aria-label="Zoom in"
                 >
-                    +
-                </button>
-                <button
-                    type="button"
+                    <ZoomIn className="w-4 h-4" aria-hidden="true" />
+                </IconButton>
+                <IconButton
+                    variant="raised"
+                    label="Zoom out"
                     onClick={() =>
                         setTransform((t) => ({
                             ...t,
                             scale: Math.max(MIN_SCALE, t.scale / 1.25),
                         }))
                     }
-                    className="w-8 h-8 bg-white border border-gray-300 rounded
-                               hover:bg-gray-100 text-gray-600 font-bold"
-                    aria-label="Zoom out"
                 >
-                    −
-                </button>
-                <button
-                    type="button"
+                    <ZoomOut className="w-4 h-4" aria-hidden="true" />
+                </IconButton>
+                <IconButton
+                    variant="raised"
+                    label="Reset view"
                     onClick={resetView}
-                    className="px-2 h-8 bg-white border border-gray-300 rounded
-                               hover:bg-gray-100 text-gray-600 text-sm"
-                    aria-label="Reset view"
                 >
-                    Reset
-                </button>
+                    <RotateCcw className="w-4 h-4" aria-hidden="true" />
+                </IconButton>
             </div>
 
             {/* Scale indicator */}
-            <div className="absolute bottom-2 right-2 z-10 text-xs text-gray-500 bg-white/80 px-2 py-1 rounded">
+            <div className="absolute bottom-2 right-2 z-10 text-xs text-fg-muted bg-surface-raised/80 px-2 py-1 rounded-inner">
                 {Math.round(transform.scale * 100)}%
             </div>
 

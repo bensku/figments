@@ -41,7 +41,7 @@ export function AnthropicWebSearchCallRenderer({
                 <span>Web search</span>
                 <span className="ml-1">&ldquo;{input.query}&rdquo;</span>
                 {result && result.length > 0 && (
-                    <span className="ml-1 text-gray-500">
+                    <span className="ml-1 text-fg-muted">
                         · {result.length} result
                         {result.length !== 1 && 's'}
                     </span>

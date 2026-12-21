@@ -1,0 +1,63 @@
+/*
+ * Light theme: plain and functional. Its UI is black and white, so that
+ * colors are left for things that mean something: authors of messages,
+ * links and status.
+ *
+ * This lists every token a theme has to define; see ../tokens.css for what
+ * they are for and for the tokens that are by default derived from these.
+ */
+[data-theme="light"] {
+    color-scheme: light;
+
+    --color-surface: oklch(1 0 0);
+    --color-surface-sunken: oklch(0.97 0 0);
+    --color-surface-raised: oklch(1 0 0);
+
+    --color-fg: oklch(0.21 0 0);
+    --color-fg-muted: oklch(0.45 0 0);
+    --color-fg-subtle: oklch(0.56 0 0);
+
+    --color-line: oklch(0.9 0 0);
+    --color-line-strong: oklch(0.8 0 0);
+
+    --color-accent: oklch(0.21 0 0);
+    --color-on-accent: oklch(1 0 0);
+    --color-accent-fg: oklch(0.21 0 0);
+    --color-link: oklch(0.47 0.2 262);
+
+    --color-danger: oklch(0.5 0.2 27);
+    --color-on-danger: oklch(1 0 0);
+    --color-danger-fg: oklch(0.5 0.19 27);
+    --color-warning-fg: oklch(0.48 0.1 65);
+    --color-success-fg: oklch(0.46 0.12 150);
+
+    --color-syntax-keyword: oklch(0.48 0.2 300);
+    --color-syntax-string: oklch(0.44 0.12 150);
+    --color-syntax-number: oklch(0.52 0.14 50);
+    --color-syntax-function: oklch(0.48 0.16 257);
+    --color-syntax-variable: oklch(0.47 0.08 205);
+
+    /* Palette: the user, then red, orange, amber, green, teal, sky, violet, magenta */
+    --palette-user: oklch(0.62 0.17 262);
+    --palette-1: oklch(0.63 0.2 25);
+    --palette-2: oklch(0.65 0.165 52);
+    --palette-3: oklch(0.64 0.13 85);
+    --palette-4: oklch(0.62 0.17 148);
+    --palette-5: oklch(0.62 0.105 188);
+    --palette-6: oklch(0.63 0.12 228);
+    --palette-7: oklch(0.63 0.19 300);
+    --palette-8: oklch(0.64 0.21 340);
+    --color-on-tint: oklch(0.2 0 0);
+
+    --radius-control: 0.375rem;
+    --radius-container: 0.5rem;
+    --radius-badge: 9999px;
+    --default-border-width: 1px;
+
+    --shadow-raised: 0 1px 2px oklch(0 0 0 / 0.08);
+    --shadow-overlay: 0 4px 12px oklch(0 0 0 / 0.12);
+    --shadow-dialog: 0 12px 32px oklch(0 0 0 / 0.18);
+
+    --focus-width: 2px;
+    --focus-offset: 2px;
+}

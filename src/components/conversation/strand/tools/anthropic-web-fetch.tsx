@@ -49,13 +49,13 @@ export function AnthropicWebFetchCallRenderer({
                     href={input.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="ml-1 text-gray-500 hover:text-gray-700 hover:underline"
+                    className="ml-1 text-fg-muted hover:text-fg hover:underline"
                     onClick={(e) => e.stopPropagation()}
                 >
                     {extractHostname(input.url)}
                 </a>
                 {hasContent && (
-                    <span className="ml-1 text-gray-500">
+                    <span className="ml-1 text-fg-muted">
                         · {formatCharCount(contentText.length)}
                     </span>
                 )}
@@ -63,12 +63,12 @@ export function AnthropicWebFetchCallRenderer({
             {expanded && (
                 <ToolExpandPanel>
                     {title && (
-                        <div className="text-xs text-gray-700 font-medium">
+                        <div className="text-xs text-fg font-medium">
                             {title}
                         </div>
                     )}
                     {hasContent && (
-                        <pre className="text-xs font-mono bg-gray-50 rounded p-2 max-h-64 overflow-y-auto whitespace-pre-wrap break-words text-gray-600">
+                        <pre className="text-xs font-mono bg-code-surface rounded-control p-2 max-h-64 overflow-y-auto whitespace-pre-wrap break-words text-fg-muted">
                             {contentText}
                         </pre>
                     )}

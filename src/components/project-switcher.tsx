@@ -10,18 +10,20 @@ import {
     Trash2,
     UserRound,
 } from 'lucide-react';
-import { type FormEvent, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { type FormEvent, useId, useRef, useState } from 'react';
 import { navigate } from 'wouter/use-browser-location';
 import type * as Y from 'yjs';
 import type { CreateProjectResponse } from '@/api/project';
 import { ShareDialog } from '@/components/header/share-dialog';
+import { Button } from '@/components/ui/button';
 import { ConfirmDialog, ErrorDialog } from '@/components/ui/confirm-dialog';
+import { Dialog, DialogActions, DialogTitle } from '@/components/ui/dialog';
 import {
     Dropdown,
     DropdownItem,
     DropdownSeparator,
 } from '@/components/ui/dropdown';
+import { TextInput } from '@/components/ui/input';
 import { useProject } from '@/context/project';
 import { useUser } from '@/context/user';
 import { useAutoFocus } from '@/hooks/useAutoFocus';
@@ -104,7 +106,7 @@ function ProjectMenu({ userDoc }: { userDoc: Y.Doc }) {
             <span className="flex-1 min-w-0 truncate max-w-48">{itemName}</span>
             <Check
                 className={cn(
-                    'w-4 h-4 shrink-0 text-gray-500',
+                    'w-4 h-4 shrink-0 text-fg-muted',
                     key !== projectId && 'invisible',
                 )}
                 aria-label={key === projectId ? 'Open' : undefined}
@@ -119,18 +121,18 @@ function ProjectMenu({ userDoc }: { userDoc: Y.Doc }) {
                 trigger={
                     <button
                         type="button"
-                        className="w-full px-2 py-1.5 rounded-lg text-lg font-semibold text-gray-800 hover:bg-gray-200 flex items-center gap-2 transition-colors"
+                        className="w-full px-2 py-1.5 rounded-control text-lg font-semibold text-fg hover:bg-hover flex items-center gap-2 transition-colors focus-visible:focus-ring"
                         title="Switch project"
                     >
                         <Icon
-                            className="w-5 h-5 shrink-0 text-gray-500"
+                            className="w-5 h-5 shrink-0 text-fg-muted"
                             aria-hidden="true"
                         />
                         <span className="flex-1 min-w-0 truncate text-left">
                             {name}
                         </span>
                         <ChevronsUpDown
-                            className="w-4 h-4 shrink-0 text-gray-400"
+                            className="w-4 h-4 shrink-0 text-fg-subtle"
                             aria-hidden="true"
                         />
                     </button>
@@ -261,6 +263,7 @@ function NameDialog({
     const [error, setError] = useState<string | null>(null);
     const inputRef = useRef<HTMLInputElement>(null);
     useAutoFocus(true, inputRef, true);
+    const titleId = useId();
     const trimmed = name.trim();
 
     const handleSubmit = (event: FormEvent) => {
@@ -275,66 +278,39 @@ function NameDialog({
             .finally(() => setBusy(false));
     };
 
-    return createPortal(
-        // biome-ignore lint/a11y/noStaticElementInteractions: backdrop click-to-close is intentional
-        <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
-            onClick={(event) => {
-                if (event.target === event.currentTarget) {
-                    onCancel();
-                }
-            }}
-            onKeyDown={(event) => {
-                if (event.key === 'Escape') {
-                    onCancel();
-                }
-            }}
-            role="presentation"
+    return (
+        <Dialog
+            onClose={onCancel}
+            labelledBy={titleId}
+            className="max-w-sm p-panel"
         >
-            <form
-                onSubmit={handleSubmit}
-                className="max-w-sm w-full mx-4 bg-white rounded-lg shadow-xl p-6"
-                aria-labelledby="name-dialog-title"
-            >
-                <h2
-                    id="name-dialog-title"
-                    className="text-lg font-semibold text-gray-900 mb-4"
-                >
-                    {title}
-                </h2>
-                <input
+            <form onSubmit={handleSubmit}>
+                <DialogTitle id={titleId}>{title}</DialogTitle>
+                <TextInput
                     ref={inputRef}
-                    type="text"
                     value={name}
                     maxLength={200}
                     onChange={(event) => setName(event.target.value)}
                     aria-label="Name"
                     placeholder="Project name"
-                    className="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 focus:border-blue-500 focus:outline-none"
+                    className="mt-4 w-full"
                 />
                 {error && (
-                    <p role="alert" className="mt-2 text-sm text-red-600">
+                    <p role="alert" className="mt-2 text-sm text-danger-fg">
                         {error}
                     </p>
                 )}
-                <div className="mt-6 flex justify-end gap-3">
-                    <button
-                        type="button"
-                        onClick={onCancel}
-                        className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors"
-                    >
-                        Cancel
-                    </button>
-                    <button
+                <DialogActions>
+                    <Button onClick={onCancel}>Cancel</Button>
+                    <Button
                         type="submit"
+                        variant="primary"
                         disabled={!trimmed || busy}
-                        className="px-4 py-2 text-sm font-medium rounded-lg transition-colors bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-50"
                     >
                         {confirmLabel}
-                    </button>
-                </div>
+                    </Button>
+                </DialogActions>
             </form>
-        </div>,
-        document.body,
+        </Dialog>
     );
 }

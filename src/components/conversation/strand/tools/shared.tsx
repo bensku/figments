@@ -32,8 +32,8 @@ export function ToolExpandButton({
     children: ReactNode;
 }) {
     const color = muted
-        ? `text-gray-400 ${canExpand ? 'hover:text-gray-600 transition-colors hover:[text-shadow:_0_0_8px_rgb(156_163_175_/_0.5)]' : ''}`
-        : `text-amber-700 ${canExpand ? 'hover:text-amber-800 transition-colors hover:[text-shadow:_0_0_8px_rgb(217_119_6_/_0.4)]' : ''}`;
+        ? `text-fg-subtle ${canExpand ? 'hover:text-fg-muted transition-colors' : ''}`
+        : `text-fg-muted ${canExpand ? 'hover:text-fg transition-colors' : ''}`;
     return (
         <button
             type="button"
@@ -43,7 +43,7 @@ export function ToolExpandButton({
                     onToggle();
                 }
             }}
-            className={`inline-flex items-center gap-1 max-w-full whitespace-nowrap ${color}`}
+            className={`inline-flex items-center gap-1 max-w-full whitespace-nowrap rounded-inner focus-visible:focus-ring ${color}`}
         >
             {canExpand && (
                 <ChevronRight
@@ -61,7 +61,7 @@ export function ToolExpandButton({
 
 export function ToolExpandPanel({ children }: { children: ReactNode }) {
     return (
-        <div className="mt-2 pl-4 border-l-2 border-gray-200 space-y-1">
+        <div className="mt-2 pl-4 border-l-2 border-line space-y-1">
             {children}
         </div>
     );
@@ -85,13 +85,13 @@ export function UrlResultList({ items }: { items: UrlResultItem[] }) {
                         href={item.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-gray-700 hover:text-gray-900 hover:underline truncate flex-1 min-w-0"
+                        className="text-fg hover:text-fg hover:underline truncate flex-1 min-w-0"
                         title={item.title ?? item.url}
                     >
                         {item.title ?? item.url}
                     </a>
                     {item.date && (
-                        <span className="text-gray-400 whitespace-nowrap flex-shrink-0">
+                        <span className="text-fg-subtle whitespace-nowrap flex-shrink-0">
                             {item.date}
                         </span>
                     )}

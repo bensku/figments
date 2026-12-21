@@ -1,4 +1,5 @@
 import z from 'zod';
+import { PersonaDot } from '@/components/ui/persona-dot';
 import { useNodeMetrics } from '@/hooks/useNodeMetrics';
 import { NodeFragmentList } from '../fragment-list';
 import { NodeMetricsFooter } from '../metrics';
@@ -54,10 +55,15 @@ function formatMs(ms: number): string {
 export function AgentCallRenderer({
     input,
     result: rawResult,
+    agentId,
     agentTitle,
 }: {
     input: AgentCallInput;
     result?: unknown;
+    /**
+     * Id of the agent's persona.
+     */
+    agentId: string;
     agentTitle: string;
 }) {
     const parsedResult = AgentCallOutputSchema.safeParse(
@@ -85,14 +91,15 @@ export function AgentCallRenderer({
                 onToggle={toggle}
                 canExpand={canExpand}
             >
+                <PersonaDot persona={agentId} className="self-center mr-1.5" />
                 <span>{agentTitle}</span>
                 {hasResponse && (
-                    <span className="ml-1 text-gray-500">
+                    <span className="ml-1 text-fg-muted">
                         &middot; {formatCharCount(response.length)}
                     </span>
                 )}
                 {metrics.totalTime !== undefined && (
-                    <span className="ml-1 text-gray-500">
+                    <span className="ml-1 text-fg-muted">
                         &middot; {formatMs(metrics.totalTime)}
                     </span>
                 )}
@@ -101,10 +108,10 @@ export function AgentCallRenderer({
                 <ToolExpandPanel>
                     {input.message.length > 0 && (
                         <div>
-                            <div className="text-xs text-gray-400 mb-1">
+                            <div className="text-xs text-fg-subtle mb-1">
                                 Prompt
                             </div>
-                            <pre className="text-xs font-mono bg-gray-50 rounded p-2 max-h-64 overflow-y-auto whitespace-pre-wrap break-words text-gray-600">
+                            <pre className="text-xs font-mono bg-code-surface rounded-control p-2 max-h-64 overflow-y-auto whitespace-pre-wrap break-words text-fg-muted">
                                 {input.message}
                             </pre>
                         </div>
@@ -129,10 +136,10 @@ export function AgentCallRenderer({
                     )}
                     {hasResponse && (
                         <div>
-                            <div className="text-xs text-gray-400 mb-1">
+                            <div className="text-xs text-fg-subtle mb-1">
                                 Response
                             </div>
-                            <pre className="text-xs font-mono bg-gray-50 rounded p-2 max-h-64 overflow-y-auto whitespace-pre-wrap break-words text-gray-600">
+                            <pre className="text-xs font-mono bg-code-surface rounded-control p-2 max-h-64 overflow-y-auto whitespace-pre-wrap break-words text-fg-muted">
                                 {response}
                             </pre>
                         </div>

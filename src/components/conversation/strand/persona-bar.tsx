@@ -4,13 +4,19 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type * as Y from 'yjs';
 import { SettingsModal } from '@/components/settings/modal';
 import {
-    sourceBadgeStyles,
+    sourceBadgeColors,
     sourceLabels,
 } from '@/components/settings/persona/constants';
 import type { OpenPersona } from '@/components/settings/persona/editor';
 import { FeatureList } from '@/components/settings/persona/feature-list';
 import { ModelPicker } from '@/components/settings/persona/model-picker';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Field } from '@/components/ui/field';
+import { TextInput } from '@/components/ui/input';
+import { PersonaDot } from '@/components/ui/persona-dot';
 import { Popover } from '@/components/ui/popover';
+import { MENU_ITEM } from '@/components/ui/styles';
 import { VendorIcon } from '@/components/ui/vendor-icon';
 import type { FeatureConfig } from '@/config/schema';
 import { type Model, useOptionalInstance } from '@/context/instance';
@@ -259,7 +265,7 @@ function ModelLabel({
     return (
         <span
             className={cn(
-                'inline-flex items-center gap-1 min-w-0 text-[0.6875rem] text-gray-400',
+                'inline-flex items-center gap-1 min-w-0 text-2xs text-fg-subtle',
                 className,
             )}
         >
@@ -300,13 +306,14 @@ function PersonaChip({
                 type="button"
                 onClick={onToggle}
                 className={cn(
-                    'flex items-center gap-1.5 max-w-64 px-2 py-0.5 rounded-full border text-xs transition-colors',
+                    'flex items-center gap-1.5 max-w-64 px-2 py-0.5 rounded-badge border bg-surface text-xs transition-colors focus-visible:focus-ring',
                     isOpen
-                        ? 'border-gray-400 bg-white'
-                        : 'border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50',
+                        ? 'border-fg-subtle'
+                        : 'border-line hover:border-line-strong',
                 )}
             >
-                <span className="font-medium text-gray-700 truncate shrink-0 max-w-32">
+                <PersonaDot persona={persona.key} />
+                <span className="font-medium text-fg truncate shrink-0 max-w-32">
                     {persona.title || persona.key}
                 </span>
                 <ModelLabel modelId={persona.model} models={models} />
@@ -381,16 +388,9 @@ function PersonaCustomizer({
 
     return (
         <div className="p-3 space-y-3">
-            <div>
-                <label
-                    htmlFor={`persona-title-${selected.slot.id}`}
-                    className="block text-xs font-medium text-gray-700 mb-1"
-                >
-                    Title
-                </label>
-                <input
+            <Field label="Title" htmlFor={`persona-title-${selected.slot.id}`}>
+                <TextInput
                     id={`persona-title-${selected.slot.id}`}
-                    type="text"
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                     onBlur={saveTitle}
@@ -399,21 +399,18 @@ function PersonaCustomizer({
                             e.currentTarget.blur();
                         }
                     }}
-                    className="w-full px-2.5 py-1.5 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    className="w-full"
                 />
-            </div>
-            <div>
-                <span className="block text-xs font-medium text-gray-700 mb-1">
-                    Model
-                </span>
+            </Field>
+            <Field label="Model">
                 <ModelPicker
                     models={models}
                     value={persona.model}
                     onChange={(model) => onEdit({ model })}
                 />
-            </div>
+            </Field>
             {hasQuickSettings && (
-                <div className="max-h-64 overflow-y-auto pt-2 border-t border-gray-100">
+                <div className="max-h-64 overflow-y-auto pt-2 border-t border-line">
                     <FeatureList
                         // Different models have different features
                         key={persona.model}
@@ -427,32 +424,24 @@ function PersonaCustomizer({
                 </div>
             )}
             {source !== 'space' && (
-                <p className="text-xs text-gray-400">
+                <p className="text-xs text-fg-subtle">
                     This is a {sourceLabels[source].toLowerCase()} preset.
                     Changes are saved to a copy in this space.
                 </p>
             )}
-            <div className="flex items-center justify-between pt-2 border-t border-gray-100">
+            <div className="flex items-center justify-between pt-2 border-t border-line">
                 {onOpenSettings ? (
-                    <button
-                        type="button"
-                        onClick={onOpenSettings}
-                        className="inline-flex items-center gap-1.5 px-2 py-1 text-xs text-gray-600 rounded-md hover:bg-gray-100"
-                    >
+                    <Button variant="ghost" size="sm" onClick={onOpenSettings}>
                         <Settings className="w-3.5 h-3.5" aria-hidden="true" />
                         All settings
-                    </button>
+                    </Button>
                 ) : (
                     <span />
                 )}
-                <button
-                    type="button"
-                    onClick={onRemove}
-                    className="inline-flex items-center gap-1.5 px-2 py-1 text-xs text-red-600 rounded-md hover:bg-red-50"
-                >
+                <Button variant="danger-ghost" size="sm" onClick={onRemove}>
                     <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                     Remove
-                </button>
+                </Button>
             </div>
         </div>
     );
@@ -486,11 +475,11 @@ function AddPersonaButton({
                 onClick={() => setIsOpen(!isOpen)}
                 title="Add preset"
                 className={cn(
-                    'flex items-center gap-1 py-0.5 rounded-full border border-dashed text-xs text-gray-500 transition-colors',
+                    'flex items-center gap-1 py-0.5 rounded-badge border border-dashed text-xs transition-colors focus-visible:focus-ring',
                     showLabel ? 'px-2' : 'px-1',
                     isOpen
-                        ? 'border-gray-400 text-gray-700'
-                        : 'border-gray-300 hover:border-gray-400 hover:text-gray-700',
+                        ? 'border-fg-subtle text-fg'
+                        : 'border-line-strong text-fg-muted hover:border-fg-subtle hover:text-fg',
                 )}
             >
                 <Plus className="w-3.5 h-3.5" aria-hidden="true" />
@@ -565,9 +554,9 @@ function PersonaSearch({
 
     return (
         <div>
-            <div className="flex items-center gap-2 px-2.5 py-2 border-b border-gray-100">
+            <div className="flex items-center gap-2 px-control-x py-2 border-b border-line">
                 <Search
-                    className="w-4 h-4 text-gray-400 shrink-0"
+                    className="w-4 h-4 text-fg-subtle shrink-0"
                     aria-hidden="true"
                 />
                 <input
@@ -578,12 +567,12 @@ function PersonaSearch({
                     onChange={(e) => setQuery(e.target.value)}
                     onKeyDown={handleKeyDown}
                     placeholder="Search presets..."
-                    className="flex-1 text-sm focus:outline-none"
+                    className="flex-1 text-sm bg-transparent placeholder:text-fg-subtle focus:outline-none"
                 />
             </div>
             <div className="max-h-72 overflow-y-auto py-1">
                 {visible.length === 0 && (
-                    <div className="px-3 py-2 text-sm text-gray-500">
+                    <div className="px-control-x py-2 text-sm text-fg-muted">
                         No presets found
                     </div>
                 )}
@@ -598,13 +587,17 @@ function PersonaSearch({
                         onClick={() => onSelect(option)}
                         onMouseEnter={() => setHighlighted(index)}
                         className={cn(
-                            'w-[calc(100%-0.5rem)] mx-1 flex items-center gap-2 px-2 py-1.5 rounded-md text-left',
-                            index === highlighted && 'bg-gray-100',
+                            MENU_ITEM,
+                            'w-[calc(100%-0.5rem)] mx-1',
+                            index === highlighted && 'bg-hover',
                         )}
                     >
                         <div className="min-w-0 flex-1">
-                            <div className="text-sm font-medium text-gray-700 truncate">
-                                {option.persona.title || option.persona.key}
+                            <div className="flex items-center gap-1.5 text-sm font-medium text-fg">
+                                <PersonaDot persona={option.persona.key} />
+                                <span className="truncate">
+                                    {option.persona.title || option.persona.key}
+                                </span>
                             </div>
                             <ModelLabel
                                 modelId={option.persona.model}
@@ -612,11 +605,9 @@ function PersonaSearch({
                                 className="flex"
                             />
                         </div>
-                        <span
-                            className={`shrink-0 px-1.5 py-0.5 text-xs font-medium rounded-full ${sourceBadgeStyles[option.source]}`}
-                        >
+                        <Badge color={sourceBadgeColors[option.source]}>
                             {sourceLabels[option.source]}
-                        </span>
+                        </Badge>
                     </button>
                 ))}
             </div>

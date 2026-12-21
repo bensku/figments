@@ -9,7 +9,6 @@ import {
     Settings,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'wouter';
 import type * as Y from 'yjs';
 import { ProjectSwitcher } from '@/components/project-switcher';
 import { SettingsModal } from '@/components/settings/modal';
@@ -18,6 +17,9 @@ import {
     SpaceActionsMenu,
     useSpaceActions,
 } from '@/components/space-actions';
+import { Avatar } from '@/components/ui/avatar';
+import { IconButton } from '@/components/ui/icon-button';
+import { NavItem } from '@/components/ui/nav-item';
 import { useProject } from '@/context/project';
 import { useUI } from '@/context/ui';
 import { useUser } from '@/context/user';
@@ -34,17 +36,6 @@ type SpaceRow = Row<typeof SpaceTable>;
  */
 const PEEK_OPEN_DELAY = 150;
 const PEEK_CLOSE_DELAY = 300;
-
-/**
- * Navigation rows above the list of spaces.
- */
-const NAV_ITEM =
-    'w-full px-3 py-1.5 text-sm font-medium rounded-lg flex items-center gap-2 transition-colors';
-
-const NAV_ITEM_IDLE = 'text-gray-700 hover:bg-gray-100';
-
-const ICON_BUTTON =
-    'p-1.5 rounded-lg text-gray-500 hover:text-gray-800 hover:bg-gray-200 transition-colors';
 
 /**
  * Sidebar with spaces of the open project. When collapsed, a narrow rail stays visible.
@@ -108,10 +99,10 @@ export const Sidebar = ({ openSpace }: { openSpace: string }) => {
                 onMouseEnter={cancelPeek}
                 onMouseLeave={() => schedulePeek(false, PEEK_CLOSE_DELAY)}
                 className={cn(
-                    'absolute left-0 top-0 z-20 w-64 h-full bg-gray-50 border-r border-gray-200 flex flex-col',
+                    'absolute left-0 top-0 z-20 w-64 h-full bg-surface-sunken border-r border-line flex flex-col',
                     'transition-[translate,box-shadow] duration-200',
                     panelVisible ? 'translate-x-0' : '-translate-x-full',
-                    isOverlay && 'shadow-xl',
+                    isOverlay && 'shadow-dialog',
                 )}
             >
                 <SidebarHeader
@@ -121,32 +112,24 @@ export const Sidebar = ({ openSpace }: { openSpace: string }) => {
                 />
 
                 <div className="px-2 pt-2 space-y-px">
-                    <Link
+                    <NavItem
                         href={`/p/${projectId}`}
-                        aria-current={openSpace ? undefined : 'page'}
-                        className={cn(
-                            NAV_ITEM,
-                            openSpace
-                                ? NAV_ITEM_IDLE
-                                : 'bg-blue-100 text-blue-800',
-                        )}
+                        active={!openSpace}
+                        icon={<House className="w-full h-full" />}
                     >
-                        <House className="w-4 h-4" aria-hidden="true" />
                         Home
-                    </Link>
-                    <button
-                        type="button"
+                    </NavItem>
+                    <NavItem
                         onClick={createSpace}
                         disabled={!createSpace}
-                        className={cn(NAV_ITEM, NAV_ITEM_IDLE)}
+                        icon={<Plus className="w-full h-full" />}
                     >
-                        <Plus className="w-4 h-4" aria-hidden="true" />
                         New Space
-                    </button>
+                    </NavItem>
                 </div>
 
                 {!projectDoc || !projectSynced ? (
-                    <div className="flex-1 p-4 text-gray-400 text-sm">
+                    <div className="flex-1 p-4 text-fg-subtle text-sm">
                         Loading...
                     </div>
                 ) : (
@@ -185,23 +168,17 @@ function SidebarHeader({
 }) {
     const label = isOverlay ? 'Keep sidebar open' : 'Collapse sidebar';
     return (
-        <div className="h-14 shrink-0 px-3 border-b border-gray-200 flex items-center justify-between">
+        <div className="h-14 shrink-0 px-3 border-b border-line flex items-center justify-between">
             <div className="flex-1 min-w-0 -ml-1 mr-2">
                 <ProjectSwitcher />
             </div>
-            <button
-                type="button"
-                onClick={isOverlay ? onPin : onCollapse}
-                className={ICON_BUTTON}
-                aria-label={label}
-                title={label}
-            >
+            <IconButton label={label} onClick={isOverlay ? onPin : onCollapse}>
                 {isOverlay ? (
                     <Pin className="w-5 h-5" aria-hidden="true" />
                 ) : (
                     <PanelLeftClose className="w-5 h-5" aria-hidden="true" />
                 )}
-            </button>
+            </IconButton>
         </div>
     );
 }
@@ -234,37 +211,24 @@ function SidebarRail({
     return (
         <div
             inert={inert}
-            className="absolute left-0 top-0 w-12 h-full bg-gray-50 border-r border-gray-200 flex flex-col items-center"
+            className="absolute left-0 top-0 w-12 h-full bg-surface-sunken border-r border-line flex flex-col items-center"
         >
             <div className="h-14 shrink-0 flex items-center">
-                <button
-                    type="button"
-                    onClick={onExpand}
-                    className={ICON_BUTTON}
-                    aria-label="Expand sidebar"
-                    title="Expand sidebar"
-                >
+                <IconButton label="Expand sidebar" onClick={onExpand}>
                     <PanelLeftOpen className="w-5 h-5" aria-hidden="true" />
-                </button>
+                </IconButton>
             </div>
-            <Link
-                href={`/p/${projectId}`}
-                className={cn(ICON_BUTTON, 'mt-2')}
-                aria-label="Home"
-                title="Home"
-            >
+            <IconButton label="Home" href={`/p/${projectId}`} className="mt-2">
                 <House className="w-5 h-5" aria-hidden="true" />
-            </Link>
-            <button
-                type="button"
+            </IconButton>
+            <IconButton
+                label="New space"
                 onClick={onCreateSpace}
                 disabled={!canCreate}
-                className={cn(ICON_BUTTON, 'mt-1')}
-                aria-label="New space"
-                title="New space"
+                className="mt-1"
             >
                 <Plus className="w-5 h-5" aria-hidden="true" />
-            </button>
+            </IconButton>
             {/* Empty area reveals the sidebar on hover */}
             {/* biome-ignore lint/a11y/noStaticElementInteractions: Hover detection for peeking */}
             <div
@@ -275,11 +239,11 @@ function SidebarRail({
             <button
                 type="button"
                 onClick={onOpenSettings}
-                className="mb-3 rounded-full"
+                className="mb-3 rounded-full focus-visible:focus-ring"
                 aria-label="Settings"
                 title="Settings"
             >
-                <Avatar displayName={displayName} />
+                <Avatar name={displayName} />
             </button>
         </div>
     );
@@ -304,7 +268,7 @@ function SpaceList({
 
     if (spaces.length === 0) {
         return (
-            <div className="flex-1 px-4 py-4 text-sm text-gray-400 italic">
+            <div className="flex-1 px-4 py-4 text-sm text-fg-subtle italic">
                 No spaces yet
             </div>
         );
@@ -314,7 +278,7 @@ function SpaceList({
         <nav aria-label="Spaces" className="flex-1 overflow-y-auto px-2 pb-2">
             {groupByDate(spaces, spaceActiveAt, new Date()).map((group) => (
                 <section key={group.label}>
-                    <h2 className="sticky top-0 z-10 bg-gray-50 px-3 pt-4 pb-1 text-xs font-medium text-gray-500">
+                    <h2 className="sticky top-0 z-10 bg-surface-sunken px-control-x pt-4 pb-1 text-xs font-medium text-fg-muted">
                         {group.label}
                     </h2>
                     <ul>
@@ -375,21 +339,15 @@ function SpaceItem({
                 setMenuOpen(true);
             }}
         >
-            <Link
+            <NavItem
                 href={`/p/${projectId}/space/${space.key}`}
                 title={title}
-                aria-current={active ? 'page' : undefined}
-                className={cn(
-                    'block truncate pl-3 pr-9 py-1.5 rounded-lg text-sm transition-colors',
-                    active
-                        ? 'bg-blue-100 text-blue-800 font-medium'
-                        : 'text-gray-700 hover:bg-gray-100',
-                    menuOpen && !active && 'bg-gray-100',
-                    !space.title && 'italic text-gray-500',
-                )}
+                active={active}
+                highlighted={menuOpen}
+                className="pr-9"
             >
-                {title}
-            </Link>
+                {space.title ? title : <i className="opacity-70">{title}</i>}
+            </NavItem>
             <div className="absolute inset-y-0 right-1 flex items-center">
                 <SpaceActionsMenu
                     title={title}
@@ -398,21 +356,8 @@ function SpaceItem({
                     onRename={onRename}
                     onDelete={onDelete}
                     visible={active}
-                    className={
-                        active
-                            ? 'text-blue-700 hover:bg-blue-200'
-                            : 'text-gray-500 hover:bg-gray-200'
-                    }
                 />
             </div>
-        </div>
-    );
-}
-
-function Avatar({ displayName }: { displayName: string }) {
-    return (
-        <div className="w-8 h-8 shrink-0 rounded-full bg-gray-200 flex items-center justify-center text-sm font-medium text-gray-700">
-            {displayName.slice(0, 2).toUpperCase()}
         </div>
     );
 }
@@ -425,19 +370,19 @@ function UserCard({
     onOpenSettings: () => void;
 }) {
     return (
-        <div className="p-2 border-t border-gray-200">
+        <div className="p-2 border-t border-line">
             <button
                 type="button"
                 onClick={onOpenSettings}
-                className="group w-full p-2 rounded-lg hover:bg-gray-100 flex items-center gap-3 transition-colors"
+                className="group w-full p-2 rounded-control hover:bg-hover flex items-center gap-3 transition-colors focus-visible:focus-ring"
                 title="Settings"
             >
-                <Avatar displayName={displayName} />
-                <span className="flex-1 min-w-0 text-left text-sm font-medium text-gray-800 truncate">
+                <Avatar name={displayName} />
+                <span className="flex-1 min-w-0 text-left text-sm font-medium text-fg truncate">
                     {displayName}
                 </span>
                 <Settings
-                    className="w-4 h-4 text-gray-400 group-hover:text-gray-600"
+                    className="w-4 h-4 text-fg-subtle group-hover:text-fg"
                     aria-hidden="true"
                 />
             </button>

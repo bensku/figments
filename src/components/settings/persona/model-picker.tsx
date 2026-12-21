@@ -2,8 +2,10 @@ import { useRow } from '@bensku/y-query-react';
 import { ChevronDown, Search, Star } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type * as Y from 'yjs';
+import { fieldClass } from '@/components/ui/input';
 import { PrivacyBadge } from '@/components/ui/privacy-badge';
 import { RegionBadge } from '@/components/ui/region-badge';
+import { FLOATING_PANEL } from '@/components/ui/styles';
 import { VendorIcon } from '@/components/ui/vendor-icon';
 import type { ModelPrivacy } from '@/config/schema';
 import type { Model } from '@/context/instance';
@@ -204,10 +206,8 @@ function ModelPickerView({
                 onClick={() => (open ? setOpen(false) : openPicker())}
                 disabled={disabled}
                 className={cn(
-                    'w-full flex items-center gap-2 px-2.5 py-1.5 text-sm text-left',
-                    'border border-gray-300 rounded-md bg-white',
-                    'focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500',
-                    disabled && 'bg-gray-100 text-gray-500 cursor-not-allowed',
+                    'w-full flex items-center gap-2 text-left',
+                    fieldClass(),
                 )}
             >
                 {selected && <VendorIcon vendor={selected.vendor} />}
@@ -219,7 +219,7 @@ function ModelPickerView({
                     }
                     className={cn(
                         'flex-1 truncate',
-                        (!selected || !isAllowed(selected)) && 'text-gray-400',
+                        (!selected || !isAllowed(selected)) && 'text-fg-subtle',
                     )}
                 >
                     {selected
@@ -232,7 +232,7 @@ function ModelPickerView({
                 {selected && (
                     <PrivacyBadge privacy={selected.privacy} compact />
                 )}
-                <ChevronDown className="w-4 h-4 text-gray-400 shrink-0" />
+                <ChevronDown className="w-4 h-4 text-fg-subtle shrink-0" />
             </button>
 
             {open && (
@@ -240,11 +240,11 @@ function ModelPickerView({
                     className={cn(
                         'absolute right-0 z-50 w-[max(100%,22rem)]',
                         openUpward ? 'bottom-full mb-1' : 'top-full mt-1',
-                        'bg-white rounded-lg shadow-lg border border-gray-200 ring-1 ring-black/5',
+                        FLOATING_PANEL,
                     )}
                 >
-                    <div className="flex items-center gap-2 px-2.5 py-2 border-b border-gray-100">
-                        <Search className="w-4 h-4 text-gray-400 shrink-0" />
+                    <div className="flex items-center gap-2 px-control-x py-2 border-b border-line">
+                        <Search className="w-4 h-4 text-fg-subtle shrink-0" />
                         <input
                             // biome-ignore lint/a11y/noAutofocus: picker was opened to search
                             autoFocus
@@ -253,12 +253,12 @@ function ModelPickerView({
                             onChange={(e) => setQuery(e.target.value)}
                             onKeyDown={handleKeyDown}
                             placeholder="Search models..."
-                            className="flex-1 text-sm focus:outline-none"
+                            className="flex-1 text-sm bg-transparent placeholder:text-fg-subtle focus:outline-none"
                         />
                     </div>
                     <div className="max-h-72 overflow-y-auto py-1">
                         {visible.length === 0 && (
-                            <div className="px-3 py-2 text-sm text-gray-500">
+                            <div className="px-control-x py-2 text-sm text-fg-muted">
                                 No models found
                             </div>
                         )}
@@ -285,9 +285,8 @@ function ModelPickerView({
                                             setHighlighted(index)
                                         }
                                         className={cn(
-                                            'flex items-center mx-1 rounded-md',
-                                            index === highlighted &&
-                                                'bg-gray-100',
+                                            'flex items-center mx-1 rounded-inner',
+                                            index === highlighted && 'bg-hover',
                                         )}
                                     >
                                         {onToggleFavorite && (
@@ -308,8 +307,8 @@ function ModelPickerView({
                                                     className={cn(
                                                         'w-4 h-4',
                                                         isFavorite
-                                                            ? 'fill-yellow-400 text-yellow-500'
-                                                            : 'text-gray-300 hover:text-gray-500',
+                                                            ? 'fill-warning-fg text-warning-fg'
+                                                            : 'text-fg-subtle hover:text-fg',
                                                     )}
                                                 />
                                             </button>
@@ -337,12 +336,12 @@ function ModelPickerView({
                                                     className={cn(
                                                         'text-sm truncate',
                                                         model.id === value &&
-                                                            'font-medium text-blue-600',
+                                                            'font-medium text-accent-fg',
                                                     )}
                                                 >
                                                     {model.displayName}
                                                 </div>
-                                                <div className="text-xs text-gray-400 truncate">
+                                                <div className="text-xs text-fg-subtle truncate">
                                                     {model.id}
                                                 </div>
                                             </div>

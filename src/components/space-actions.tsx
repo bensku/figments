@@ -5,6 +5,7 @@ import { navigate } from 'wouter/use-browser-location';
 import type * as Y from 'yjs';
 import { ConfirmDialog, ErrorDialog } from '@/components/ui/confirm-dialog';
 import { Dropdown, DropdownItem } from '@/components/ui/dropdown';
+import { IconButton } from '@/components/ui/icon-button';
 import { useProject } from '@/context/project';
 import { useAutoFocus } from '@/hooks/useAutoFocus';
 import { SpaceTable } from '@/tables/project';
@@ -97,7 +98,6 @@ export function SpaceActionsMenu({
     onRename,
     onDelete,
     visible = false,
-    className,
 }: {
     title: string;
     open: boolean;
@@ -105,10 +105,6 @@ export function SpaceActionsMenu({
     onRename: () => void;
     onDelete: () => void;
     visible?: boolean;
-    /**
-     * Classes of the button, e.g. colors.
-     */
-    className?: string;
 }) {
     return (
         <Dropdown
@@ -117,20 +113,18 @@ export function SpaceActionsMenu({
             align="right"
             position="auto"
             trigger={
-                <button
-                    type="button"
-                    className={cn(
-                        'p-1 rounded-md transition-opacity',
+                <IconButton
+                    label={`Actions for ${title}`}
+                    title="More actions"
+                    size="sm"
+                    className={
                         open || visible
                             ? 'opacity-100'
-                            : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100',
-                        className ?? 'text-gray-500 hover:bg-gray-200',
-                    )}
-                    aria-label={`Actions for ${title}`}
-                    title="More actions"
+                            : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100'
+                    }
                 >
                     <MoreHorizontal className="w-4 h-4" aria-hidden="true" />
-                </button>
+                </IconButton>
             }
         >
             <DropdownItem
@@ -191,8 +185,8 @@ export function RenameInput({
             }}
             onBlur={() => finish(title)}
             className={cn(
-                'w-full bg-white border border-blue-500 rounded-lg focus:outline-none',
-                className ?? 'px-3 py-1.5 text-sm',
+                'w-full bg-surface text-fg border border-focus rounded-control focus:outline-none',
+                className ?? 'px-control-x py-row-y text-sm',
             )}
         />
     );

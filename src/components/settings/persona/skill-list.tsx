@@ -1,7 +1,8 @@
+import { CheckboxField, SegmentedField } from '@/components/ui/field';
+import { Checkbox } from '@/components/ui/input';
 import type { SkillsConfig } from '@/config/schema';
 import type { SkillMetadata } from '@/llm/skill/types';
-import { CHECKBOX_CLASS, SPACING } from '../styles';
-import { CheckboxField, SegmentedField } from '../ui';
+import { SPACING } from '../styles';
 import { PickerList } from './picker-list';
 
 interface SkillListProps {
@@ -149,7 +150,7 @@ export function SkillList({
                         details: (
                             <>
                                 {skill.allowedTools.length > 0 && (
-                                    <p className="text-xs text-gray-400">
+                                    <p className="text-xs text-fg-subtle">
                                         Uses tools:{' '}
                                         <span className="font-mono">
                                             {skill.allowedTools.join(', ')}
@@ -158,9 +159,8 @@ export function SkillList({
                                 )}
                                 {discoverable && (
                                     <div className="flex items-center gap-2">
-                                        <input
+                                        <Checkbox
                                             id={`skill-autoload-${skill.name}`}
-                                            type="checkbox"
                                             checked={autoload}
                                             onChange={(e) =>
                                                 setAutoload(
@@ -169,11 +169,10 @@ export function SkillList({
                                                 )
                                             }
                                             disabled={isReadOnly}
-                                            className={CHECKBOX_CLASS}
                                         />
                                         <label
                                             htmlFor={`skill-autoload-${skill.name}`}
-                                            className="text-xs text-gray-600"
+                                            className="text-xs text-fg-muted"
                                             title={AUTOLOAD_HELP}
                                         >
                                             Always loaded

@@ -11,7 +11,7 @@ function JsonBlock({ data }: { data: unknown }) {
     }
 
     return (
-        <pre className="text-xs font-mono bg-gray-50 rounded p-2 max-h-48 overflow-y-auto whitespace-pre-wrap break-words text-gray-600">
+        <pre className="text-xs font-mono bg-code-surface rounded-control p-2 max-h-48 overflow-y-auto whitespace-pre-wrap break-words text-fg-muted">
             {text}
         </pre>
     );
@@ -44,7 +44,7 @@ export function GenericToolCallRenderer({
                 <ToolExpandPanel>
                     {input !== undefined && input !== null && (
                         <div>
-                            <div className="text-xs text-gray-400 mb-1">
+                            <div className="text-xs text-fg-subtle mb-1">
                                 Input
                             </div>
                             <JsonBlock data={input} />
@@ -52,7 +52,7 @@ export function GenericToolCallRenderer({
                     )}
                     {result !== undefined && result !== null && (
                         <div>
-                            <div className="text-xs text-gray-400 mb-1">
+                            <div className="text-xs text-fg-subtle mb-1">
                                 Result
                             </div>
                             <JsonBlock data={result} />

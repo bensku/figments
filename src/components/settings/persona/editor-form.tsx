@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { CheckboxField, Field, InlineField } from '@/components/ui/field';
+import { Textarea, TextInput } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import type { FeatureConfig, SkillsConfig, ToolConfig } from '@/config/schema';
 import { type Model, useOptionalInstance } from '@/context/instance';
@@ -6,17 +9,8 @@ import { useAutoExpandingTextarea } from '@/hooks/useAutoExpandingTextarea';
 import { useAutoFocus } from '@/hooks/useAutoFocus';
 import type { ToolMeta } from '@/llm/tool/types';
 import type { Persona } from '@/tables/persona';
-import { cn } from '@/utils/cn';
-import { INPUT_WIDTHS, inputClass } from '../styles';
-import {
-    Button,
-    CheckboxField,
-    Field,
-    InlineField,
-    PaneContent,
-    PaneFooter,
-    SettingsSection,
-} from '../ui';
+import { INPUT_WIDTHS } from '../styles';
+import { PaneContent, PaneFooter, SettingsSection } from '../ui';
 import { AgentList } from './agent-list';
 import { CollapsibleTextarea } from './collapsible-textarea';
 import { FeatureList } from './feature-list';
@@ -333,18 +327,14 @@ export function PersonaForm({
                 <SettingsSection>
                     <div className="grid grid-cols-2 gap-3">
                         <Field label="Title" htmlFor="title">
-                            <input
+                            <TextInput
                                 ref={titleInputRef}
                                 id="title"
-                                type="text"
                                 value={title}
                                 onChange={(e) => setTitle(e.target.value)}
                                 disabled={isReadOnly}
                                 placeholder="Enter preset title"
-                                className={cn(
-                                    'w-full',
-                                    inputClass('md', isReadOnly),
-                                )}
+                                className="w-full"
                                 required
                             />
                         </Field>
@@ -376,7 +366,7 @@ export function PersonaForm({
                             htmlFor="agentDescription"
                             description="Shown to models that call this agent"
                         >
-                            <textarea
+                            <Textarea
                                 ref={agentDescriptionRef}
                                 id="agentDescription"
                                 value={agentDescription}
@@ -387,10 +377,7 @@ export function PersonaForm({
                                 disabled={isReadOnly}
                                 placeholder="Describe the agent's purpose and when to use it"
                                 rows={2}
-                                className={cn(
-                                    'w-full resize-none overflow-hidden',
-                                    inputClass('md', isReadOnly),
-                                )}
+                                className="w-full resize-none overflow-hidden"
                                 required
                             />
                         </Field>
@@ -531,7 +518,7 @@ export function PersonaForm({
 
                 <SettingsSection>
                     <Field label="Max Tool Calls" htmlFor="maxToolCalls">
-                        <input
+                        <TextInput
                             id="maxToolCalls"
                             type="number"
                             min={1}
@@ -546,11 +533,7 @@ export function PersonaForm({
                                 )
                             }
                             disabled={isReadOnly}
-                            className={cn(
-                                'block',
-                                INPUT_WIDTHS.NUMBER,
-                                inputClass('md', isReadOnly),
-                            )}
+                            className={INPUT_WIDTHS.NUMBER}
                         />
                     </Field>
                 </SettingsSection>

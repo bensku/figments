@@ -21,6 +21,12 @@ interface ServerOptions {
     frontend?: HTMLBundle;
 
     /**
+     * Page that shows UI components in all themes, for developing them.
+     * Served at /gallery if given.
+     */
+    gallery?: HTMLBundle;
+
+    /**
      * Whether to enable development tools, such as hot reloading.
      */
     development?: boolean;
@@ -33,12 +39,14 @@ interface ServerOptions {
 export function startServer({
     port,
     frontend,
+    gallery,
     development = false,
 }: ServerOptions) {
     return Bun.serve({
         port,
         routes: {
             '/*': frontend ?? new Response('not found', { status: 404 }),
+            '/gallery': gallery ?? new Response('not found', { status: 404 }),
 
             // Main sync API - most things use this
             '/ws': (req, server) => websocket.handleUpgrade(req, server),

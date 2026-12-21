@@ -1,5 +1,11 @@
 @import "tailwindcss";
-@import "highlight.js/styles/github.css";
+@import "./theme/tokens.css";
+@import "./theme/content.css";
+@import "./theme/density.css";
+@import "./theme/themes/light.css";
+@import "./theme/themes/dark.css";
+@import "./theme/themes/paper.css";
+@import "./theme/themes/glade.css";
 @plugin "@tailwindcss/typography";
 
 @keyframes fade-in {
@@ -52,14 +58,4 @@
         /* biome-ignore lint/complexity/noImportantStyles: accessibility always overrides pretty visuals */
         animation: none !important;
     }
-}
-
-/* Match highlight.js github theme colors for code blocks */
-.prose pre {
-    background: #f8f8f8;
-    color: #333;
-}
-
-.prose pre code.hljs {
-    background: transparent;
 }
