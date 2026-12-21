@@ -1,6 +1,6 @@
 import { eq, upsert } from '@bensku/y-query';
 import { useQuery, useRow } from '@bensku/y-query-react';
-import { Crosshair, RefreshCw, Sparkles, Trash2 } from 'lucide-react';
+import { Crosshair, Pencil, RefreshCw, Sparkles, Trash2 } from 'lucide-react';
 import { memo, useEffect, useRef, useState } from 'react';
 import {
     sourceBadgeColors,
@@ -17,6 +17,7 @@ import { usePersona } from '@/hooks/usePersonas';
 import { sendMessage } from '@/sync/hocuspocus';
 import { deleteNodeWithDescendants, NodeTable } from '@/tables/node';
 import { authorColor } from '@/utils/colors';
+import { MessageEditor } from './editor';
 import { NodeFragmentList } from './fragment-list';
 import { NodeMetricsFooter } from './metrics';
 
@@ -43,6 +44,7 @@ export const StrandNode = memo(function StrandNode({
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
     const [showRegenerateConfirm, setShowRegenerateConfirm] = useState(false);
     const [showPersonaPicker, setShowPersonaPicker] = useState(false);
+    const [isEditing, setIsEditing] = useState(false);
 
     // Get available personas for generate reply
     const { allPersonasWithSource } = useAvailablePersonas(doc);
@@ -66,6 +68,7 @@ export const StrandNode = memo(function StrandNode({
     const canRegenerate = isLlm && provider !== null && !readOnly;
     const canGenerateReply =
         isUser && !hasChildren && provider !== null && !readOnly;
+    const canEdit = isUser && provider !== null && !readOnly;
 
     const handleGenerateReply = (personaKey: string) => {
         if (!provider) return;
@@ -129,53 +132,77 @@ export const StrandNode = memo(function StrandNode({
             onMouseEnter={() => setIsHovered(true)}
             onMouseLeave={() => setIsHovered(false)}
         >
-            {/* Main message content */}
-            {/* biome-ignore lint/a11y/useSemanticElements: Contains nested interactive elements */}
-            <div
-                role="button"
-                tabIndex={0}
-                onClick={() => selectNode(id)}
-                onDoubleClick={() => focusNode(id)}
-                onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        selectNode(id);
-                    }
-                }}
-                className={`min-w-0 py-2 text-left rounded-inner transition-colors ${
-                    selected
-                        ? 'border-l-4 border-tint-solid pl-3'
-                        : focused
-                          ? 'border-l-2 border-dashed border-tint-solid/50 pl-3.5'
-                          : 'hover:bg-hover cursor-pointer pl-4'
-                }`}
-            >
-                {/* Header: role label + streaming indicator */}
-                <div className="flex items-center gap-2 mb-2">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-tint-fg">
-                        <span className="w-1.5 h-1.5 rounded-full bg-tint-solid" />
-                        {isUser ? 'You' : persona?.title || 'Assistant'}
-                    </span>
-                    {!node.completed && (
-                        <span className="flex items-center gap-1 text-xs text-fg-subtle">
-                            <span className="animate-pulse text-tint-solid">
-                                ●
-                            </span>
-                            typing
+            {/* Main message content, or editor in its place */}
+            {isEditing ? (
+                <MessageEditor
+                    nodeId={id}
+                    onClose={() => setIsEditing(false)}
+                    focusNode={focusNode}
+                />
+            ) : (
+                // biome-ignore lint/a11y/useSemanticElements: Contains nested interactive elements
+                <div
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => selectNode(id)}
+                    onDoubleClick={() => focusNode(id)}
+                    onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            selectNode(id);
+                        }
+                    }}
+                    className={`min-w-0 py-2 text-left rounded-inner transition-colors ${
+                        selected
+                            ? 'border-l-4 border-tint-solid pl-3'
+                            : focused
+                              ? 'border-l-2 border-dashed border-tint-solid/50 pl-3.5'
+                              : 'hover:bg-hover cursor-pointer pl-4'
+                    }`}
+                >
+                    {/* Header: role label + streaming indicator */}
+                    <div className="flex items-center gap-2 mb-2">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-tint-fg">
+                            <span className="w-1.5 h-1.5 rounded-full bg-tint-solid" />
+                            {isUser ? 'You' : persona?.title || 'Assistant'}
                         </span>
+                        {!node.completed && (
+                            <span className="flex items-center gap-1 text-xs text-fg-subtle">
+                                <span className="animate-pulse text-tint-solid">
+                                    ●
+                                </span>
+                                typing
+                            </span>
+                        )}
+                    </div>
+
+                    {/* Message content */}
+                    <NodeFragmentList nodeId={id} />
+
+                    {/* Generation timing metrics, only on completed LLM nodes */}
+                    {isLlm && node.completed && (
+                        <NodeMetricsFooter nodeId={id} />
                     )}
                 </div>
-
-                {/* Message content */}
-                <NodeFragmentList nodeId={id} />
-
-                {/* Generation timing metrics, only on completed LLM nodes */}
-                {isLlm && node.completed && <NodeMetricsFooter nodeId={id} />}
-            </div>
+            )}
 
             {/* Action buttons - appear on hover, positioned absolutely */}
-            {isHovered && (
+            {isHovered && !isEditing && (
                 <div className="absolute top-2 right-2 flex gap-1">
+                    {/* Edit button - user messages only */}
+                    {canEdit && (
+                        <IconButton
+                            variant="raised"
+                            tone="accent"
+                            label="Edit message"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                setIsEditing(true);
+                            }}
+                        >
+                            <Pencil className="w-4 h-4" aria-hidden="true" />
+                        </IconButton>
+                    )}
                     {/* Generate reply button - user messages with no children only */}
                     {canGenerateReply && (
                         <div className="relative">

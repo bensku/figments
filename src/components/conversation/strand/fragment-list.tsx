@@ -132,7 +132,7 @@ export function NodeFragmentList({
         'content',
     );
     const showCodeExecution =
-        (userDoc ? settings?.showCodeExecution : undefined) ?? true;
+        (userDoc ? settings?.showCodeExecution : undefined) ?? false;
 
     const fragmentGroups = useMemo(() => {
         const sorted = [...fragments].sort((a, b) => a.offset - b.offset);

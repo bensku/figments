@@ -5,11 +5,10 @@ import { useRef, useState } from 'react';
 import { IconButton } from '@/components/ui/icon-button';
 import { Textarea } from '@/components/ui/input';
 import { useSpace, useSpaceDoc } from '@/context/space';
-import { useOptionalUser } from '@/context/user';
 import { useAutoExpandingTextarea } from '@/hooks/useAutoExpandingTextarea';
 import { useAvailablePersonas } from '@/hooks/useAvailablePersonas';
+import { useUserSettings } from '@/hooks/useUserSettings';
 import { ChoiceTable, NodeTable } from '@/tables/node';
-import { UserSettingsTable } from '@/tables/user';
 import { normalizeMediaType } from '@/utils/media-type';
 import { type FileAttachment, useSendMessage } from '../hooks/useSendMessage';
 import { PersonaBar } from './persona-bar';
@@ -81,22 +80,7 @@ export function MessageInput({
         selectedPersonas,
         enabledPersonas,
     } = useAvailablePersonas(doc);
-    const user = useOptionalUser();
-    const userDoc = user?.userDoc ?? null;
-
-    // Load user settings (with defaults)
-    // Note: React hooks must be called unconditionally, so we query spaceDoc as
-    // fallback when userDoc is null. The result is discarded in that case.
-    const userSettingsQuery = useRow(
-        userDoc ?? doc,
-        UserSettingsTable,
-        'settings',
-        'content',
-    );
-    const userSettings = userDoc
-        ? (userSettingsQuery ??
-          UserSettingsTable.type.parse({ key: 'settings' }))
-        : UserSettingsTable.type.parse({ key: 'settings' });
+    const userSettings = useUserSettings();
     const sendMessageOn = userSettings.sendMessageOn ?? 'ctrl+enter';
     const showReplySuggestions = userSettings.showReplySuggestions ?? true;
 
