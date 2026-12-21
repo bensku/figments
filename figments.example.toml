@@ -1,4 +1,6 @@
 # Disable authentication and configure details of our "user"
+# Anyone who can connect is this user, so by default, only connections from
+# this computer are accepted; FIGMENTS_HOSTNAME env var changes the address
 [auth]
 type = "none"
 userId = "admin"

@@ -16,6 +16,11 @@ interface ServerOptions {
     port?: number;
 
     /**
+     * Address to listen on. Defaults to all interfaces.
+     */
+    hostname?: string;
+
+    /**
      * Frontend to serve, or undefined to serve only the API, e.g. in tests.
      */
     frontend?: HTMLBundle;
@@ -38,12 +43,14 @@ interface ServerOptions {
  */
 export function startServer({
     port,
+    hostname,
     frontend,
     gallery,
     development = false,
 }: ServerOptions) {
     return Bun.serve({
         port,
+        hostname,
         routes: {
             '/*': frontend ?? new Response('not found', { status: 404 }),
             '/gallery': gallery ?? new Response('not found', { status: 404 }),

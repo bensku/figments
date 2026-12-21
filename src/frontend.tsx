@@ -20,7 +20,10 @@ function start() {
     );
 }
 
-if (document.readyState === 'loading') {
+if (window.top !== window.self) {
+    // Clickjacking protection!
+    document.body.textContent = 'Figments cannot be shown inside a frame.';
+} else if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', start);
 } else {
     start();

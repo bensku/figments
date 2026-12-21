@@ -1,5 +1,5 @@
 import type { Row } from '@bensku/y-query';
-import { ChevronRight, File as FileIcon } from 'lucide-react';
+import { ChevronRight, File as FileIcon, ImageIcon } from 'lucide-react';
 import {
     Children,
     cloneElement,
@@ -36,6 +36,31 @@ interface FragmentProps<T extends FragmentData['type']> {
     fragment: Fragment & { data: Extract<FragmentData, { type: T }> };
 }
 
+/**
+ * Shows images of Markdown as links, instead of loading them. Otherwise,
+ * prompt injection can use this as a trivial, zero-click data exfiltration
+ * channel.
+ */
+const MarkdownImage: Components['img'] = ({ src, alt }) => {
+    if (typeof src !== 'string' || !src) {
+        return alt ? <span>{alt}</span> : null;
+    }
+    return (
+        <a href={src} target="_blank" rel="noopener noreferrer">
+            <ImageIcon
+                className="inline w-4 h-4 mr-1 align-text-bottom"
+                aria-hidden="true"
+            />
+            {alt || src}
+        </a>
+    );
+};
+
+/**
+ * Components that all Markdown from models must be rendered with.
+ */
+const MARKDOWN_COMPONENTS: Components = { img: MarkdownImage };
+
 function ThinkingFragment({ fragment }: FragmentProps<'thinking'>) {
     const [expanded, setExpanded] = useState(false);
     const [content, setContent] = useState(fragment.data.text.toString());
@@ -71,6 +96,7 @@ function ThinkingFragment({ fragment }: FragmentProps<'thinking'>) {
                         <Markdown
                             remarkPlugins={[remarkGfm]}
                             rehypePlugins={[rehypeHighlight]}
+                            components={MARKDOWN_COMPONENTS}
                         >
                             {content}
                         </Markdown>
@@ -200,6 +226,7 @@ export function TextFragmentGroup({
         // Only block-level elements need custom components - processChildren()
         // recursively handles inline elements (strong, em, a, etc.) via cloneElement
         return {
+            ...MARKDOWN_COMPONENTS,
             p: ({ children, ...props }) => (
                 <p {...props}>{process(children)}</p>
             ),
