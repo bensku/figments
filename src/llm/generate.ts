@@ -26,7 +26,7 @@ import {
     extractDocumentCitation,
     extractRawCitation,
 } from './citation';
-import { loadContext, systemPrompt } from './context';
+import { appendPromptSuffix, loadContext, systemPrompt } from './context';
 import {
     applyPrefill,
     featureCallOptions,
@@ -299,11 +299,8 @@ export async function generateFragments(
         });
 
         // Patch context with persona's options
-        const prompt = context[context.length - 1];
-        if (prompt) {
-            if (persona.promptSuffix) {
-                prompt.content += `\n---\n${persona.promptSuffix}`;
-            }
+        if (persona.promptSuffix) {
+            appendPromptSuffix(context, persona.promptSuffix);
         }
         // Apply prefill if model supports it
         const messagesWithPrefill = applyPrefill(

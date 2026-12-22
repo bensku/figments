@@ -333,7 +333,7 @@ export const PersonaConfig = z.object({
      * If this is exceeded, the generation is immediately terminated. This
      * can be useful to catch models caught in loops.
      */
-    maxToolCalls: z.int().default(10),
+    maxToolCalls: z.int().default(25),
 
     /**
      * How this persona calls agents. 'tool' exposes them as tools, which may

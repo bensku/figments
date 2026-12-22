@@ -89,6 +89,35 @@ export async function loadContext(
     return messages;
 }
 
+/**
+ * Appends persona's prompt suffix to the latest user message. The suffix is
+ * intentionally not part of history: later generations don't see it in
+ * earlier messages.
+ *
+ * Some closed models (notably, Opus 5.6 or 5.5, depending on Anthropic account)
+ * may reject API calls due to this.
+ * @param context Context to modify in place.
+ * @param suffix Prompt suffix.
+ */
+export function appendPromptSuffix(context: ModelMessage[], suffix: string) {
+    const prompt = context[context.length - 1];
+    if (prompt?.role !== 'user') {
+        return;
+    }
+    const text = `\n---\n${suffix}`;
+    if (typeof prompt.content === 'string') {
+        prompt.content += text;
+        return;
+    }
+    // Prefer existing text part; not all open models handle many of them well
+    const last = prompt.content[prompt.content.length - 1];
+    if (last?.type === 'text') {
+        last.text += text;
+    } else {
+        prompt.content.push({ type: 'text', text });
+    }
+}
+
 async function toMessages(
     projectId: string,
     spaceId: string,
@@ -164,7 +193,36 @@ async function toMessages(
                 delete messages[messages.length - 1];
             }
 
+            sortToolResults(messages);
             return messages;
+        }
+    }
+}
+
+/**
+ * Sorts results in tool messages to the order that the tools were called in.
+ * Fragments have them in the order that the (parallel) calls finished in, but
+ * AI SDK sorts them before it sends them to the model. History must be exactly
+ * what the model saw, lest some providers return errors.
+ *
+ * This may also positively affect prompt cache hit rates.
+ * @param messages Messages of one node. Modified in place.
+ */
+function sortToolResults(messages: ModelMessage[]) {
+    const callOrder = new Map<string, number>();
+    for (const message of messages) {
+        if (message?.role === 'assistant' && Array.isArray(message.content)) {
+            for (const part of message.content) {
+                if (part.type === 'tool-call') {
+                    callOrder.set(part.toolCallId, callOrder.size);
+                }
+            }
+        } else if (message?.role === 'tool') {
+            const order = (part: (typeof message.content)[number]) =>
+                (part.type === 'tool-result'
+                    ? callOrder.get(part.toolCallId)
+                    : undefined) ?? Number.MAX_SAFE_INTEGER;
+            message.content.sort((a, b) => order(a) - order(b));
         }
     }
 }
