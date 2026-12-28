@@ -19,7 +19,11 @@ import {
     LoadSkillCallRenderer,
     LoadSkillInputSchema,
 } from './sandbox';
-import type { ToolCallRenderer, ToolResultRenderer } from './shared';
+import {
+    type ToolCallRenderer,
+    type ToolResultRenderer,
+    unwrapToolResult,
+} from './shared';
 import {
     CiteCallRenderer,
     CiteInputSchema,
@@ -33,23 +37,6 @@ import {
 
 export { GenericToolCallRenderer, GenericToolResultRenderer };
 export type { ToolCallRenderer, ToolResultRenderer };
-
-/**
- * AI SDK wraps locally-executed tool results in { type: 'json', value: ... }.
- * Unwrap to get the actual result data.
- */
-function unwrapToolResult(result: unknown): unknown {
-    if (
-        result &&
-        typeof result === 'object' &&
-        'type' in result &&
-        (result as { type: unknown }).type === 'json' &&
-        'value' in result
-    ) {
-        return (result as { value: unknown }).value;
-    }
-    return result;
-}
 
 /**
  * Wraps a typed tool call renderer with zod validation.

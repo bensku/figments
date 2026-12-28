@@ -21,6 +21,23 @@ export const CODE_CLASS =
     'text-xs font-mono bg-code-surface rounded-control p-2 max-h-64 overflow-y-auto whitespace-pre-wrap break-words text-fg-muted';
 
 /**
+ * AI SDK wraps locally-executed tool results in { type: 'json', value: ... }.
+ * Unwrap to get the actual result data.
+ */
+export function unwrapToolResult(result: unknown): unknown {
+    if (
+        result &&
+        typeof result === 'object' &&
+        'type' in result &&
+        (result as { type: unknown }).type === 'json' &&
+        'value' in result
+    ) {
+        return (result as { value: unknown }).value;
+    }
+    return result;
+}
+
+/**
  * Checks if a tool result, as stored in tool result fragments, is an error.
  */
 export function isErrorResult(result: unknown): boolean {
@@ -51,6 +68,7 @@ export function ToolExpandButton({
     return (
         <button
             type="button"
+            aria-expanded={canExpand ? expanded : undefined}
             onClick={(e) => {
                 e.stopPropagation();
                 if (canExpand) {
@@ -124,6 +142,15 @@ export function extractHostname(url: string): string {
     } catch {
         return url;
     }
+}
+
+/**
+ * Lists the first few of distinct texts.
+ */
+export function shortList(texts: string[]): string {
+    const distinct = [...new Set(texts)].filter((text) => text !== '');
+    const shown = distinct.slice(0, 3).join(', ');
+    return distinct.length > 3 ? `${shown}, +${distinct.length - 3}` : shown;
 }
 
 /**

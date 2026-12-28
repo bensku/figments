@@ -1,8 +1,12 @@
 import type { Row } from '@bensku/y-query';
+import { useState } from 'react';
 import * as Y from 'yjs';
 import { TreeEdge } from '@/components/conversation/graph/edge';
 import { TreeNode } from '@/components/conversation/graph/node';
+import { groupFragments } from '@/components/conversation/strand/activity';
+import { ActivityRun } from '@/components/conversation/strand/activity-run';
 import { FragmentRenderer } from '@/components/conversation/strand/fragment';
+import { SourceList } from '@/components/conversation/strand/source-list';
 import { TimelineMarker } from '@/components/conversation/strand/timeline';
 import {
     ToolExpandButton,
@@ -12,7 +16,10 @@ import {
 } from '@/components/conversation/strand/tools/shared';
 import type { ConversationNode } from '@/components/conversation/types';
 import { PersonaDot } from '@/components/ui/persona-dot';
+import { SegmentedControl } from '@/components/ui/segmented-control';
+import { SpaceContext } from '@/context/space';
 import type { FragmentTable } from '@/tables/node';
+import type { ToolActivity } from '@/tables/user';
 import { Sample, Section } from './layout';
 
 type Fragment = Row<typeof FragmentTable>;
@@ -264,6 +271,179 @@ function ToolCalls() {
     );
 }
 
+/**
+ * Example of what a model does before it answers.
+ */
+const ACTIVITY: Fragment[] = [];
+
+function addActivity(data: Fragment['data']) {
+    const time = ACTIVITY.length * 1500;
+    ACTIVITY.push({
+        ...fragment(`activity-${ACTIVITY.length}`, data),
+        createdAt: time,
+    });
+}
+
+function addCall(
+    toolName: string,
+    input: unknown,
+    output?: unknown,
+    parent?: string,
+): string {
+    const callId = `call-${ACTIVITY.length}`;
+    addActivity({ type: 'toolCall', callId, toolName, input, parent });
+    if (output !== undefined) {
+        addActivity({ type: 'toolResult', callId, toolName, output, parent });
+    }
+    return callId;
+}
+
+const json = (value: unknown) => ({ type: 'json', value });
+const failure = { type: 'error-text', value: 'the page could not be loaded' };
+
+addCall('load_skill', { name: 'web-search' }, json('How to search the web'));
+addCall('bash', { command: 'ls /skills' }, json('web-search'));
+const searchCode = addCall(
+    'js',
+    { code: 'await Promise.all(queries.map((q) => tools.webSearch(q)));' },
+    json('3 results'),
+);
+for (const query of ['design tokens', 'theming', 'css variables']) {
+    addCall(
+        'webSearch',
+        query,
+        json([
+            {
+                title: `About ${query}`,
+                url: 'https://example.com/page',
+                publishedDate: '2026-12-20',
+                excerpts: ['Relevant part of the page.'],
+            },
+        ]),
+        searchCode,
+    );
+}
+addActivity({
+    type: 'thinking',
+    text: text('activity-thinking', THINKING),
+    providerOptions: undefined,
+});
+const fetchCode = addCall(
+    'js',
+    { code: 'await Promise.allSettled(urls.map((u) => tools.webFetch(u)));' },
+    json('2 pages'),
+);
+for (const [url, result] of [
+    ['https://example.com/tokens', json('# Tokens')],
+    ['https://example.org/a/very/long/path/to/a/page/about/themes', failure],
+    ['https://www.example.net/', json('# Themes')],
+] as const) {
+    addCall('webFetch', url, result, fetchCode);
+}
+const citeCode = addCall(
+    'js',
+    { code: 'await tools.cite(quotes);' },
+    json('2 quotes'),
+);
+const QUOTES = [
+    {
+        url: 'https://example.com/tokens',
+        quote: 'Tokens are names for design decisions',
+    },
+    {
+        url: 'https://www.example.net/',
+        quote: 'A theme gives every token a value',
+    },
+];
+addCall(
+    'cite',
+    QUOTES,
+    json(QUOTES.map(({ quote }, i) => ({ id: `cit${i}`, quote }))),
+    citeCode,
+);
+const RUNNING = ACTIVITY.length;
+addCall('webFetch', 'https://example.com/still-loading');
+
+const ACTIVITY_SAMPLES: {
+    label: string;
+    fragments: Fragment[];
+    live?: boolean;
+}[] = [
+    { label: 'Finished', fragments: ACTIVITY.slice(0, RUNNING) },
+    { label: 'Still going', fragments: ACTIVITY, live: true },
+    { label: 'One kind of calls', fragments: ACTIVITY.slice(4, 12) },
+    { label: 'One call', fragments: ACTIVITY.slice(4, 8) },
+];
+
+function Activities() {
+    const [level, setLevel] = useState<ToolActivity>('summary');
+    return (
+        <SpaceContext.Provider
+            value={{
+                projectId: 'gallery',
+                spaceId: null,
+                spaceDoc: doc,
+                provider: null,
+                readOnly: true,
+                denied: false,
+            }}
+        >
+            <SegmentedControl
+                name="gallery-tool-activity"
+                aria-label="Tool activity"
+                value={level}
+                onChange={setLevel}
+                options={[
+                    { value: 'summary', label: 'Summary' },
+                    { value: 'steps', label: 'Steps' },
+                    { value: 'everything', label: 'Everything' },
+                ]}
+            />
+            {ACTIVITY_SAMPLES.map(({ label, fragments, live = false }) => (
+                <Sample key={label} label={label} className="space-y-2">
+                    {groupFragments(fragments).map(
+                        (group) =>
+                            group.type === 'activity' && (
+                                <ActivityRun
+                                    key={label}
+                                    activity={group.activity}
+                                    live={live}
+                                    level={level}
+                                />
+                            ),
+                    )}
+                </Sample>
+            ))}
+        </SpaceContext.Provider>
+    );
+}
+
+const SOURCES = [
+    {
+        key: 'tokens',
+        title: 'About design tokens',
+        url: 'https://example.com/tokens',
+        quotes: QUOTES.map(({ quote }) => ({ text: quote })),
+    },
+    {
+        key: 'long',
+        title: 'Page with a title so long that it does not fit on one line next to its site and number of quotes, no matter how wide the message is',
+        url: 'https://www.example.net/',
+        quotes: [{ text: 'A theme gives every token a value' }],
+    },
+    {
+        key: 'document',
+        title: 'Document.pdf',
+        quotes: [{ text: 'Text of the document', page: 3 }],
+    },
+    ...Array.from({ length: 2 }, (_, i) => ({
+        key: `${i}`,
+        title: `Another page ${i + 1}`,
+        url: `https://example.org/${i + 1}`,
+        quotes: [{ text: 'Text of the page' }],
+    })),
+];
+
 export function ContentGallery() {
     return (
         <Section title="Content">
@@ -274,6 +454,15 @@ export function ContentGallery() {
                 {FRAGMENTS.map((f) => (
                     <FragmentRenderer key={f.key} fragment={f} />
                 ))}
+            </Sample>
+            <Sample
+                label="Thinking and tool calls of a message"
+                className="max-w-3xl space-y-3"
+            >
+                <Activities />
+            </Sample>
+            <Sample label="Sources of a message" className="max-w-3xl">
+                <SourceList sources={SOURCES} />
             </Sample>
             <Sample label="Tool calls" className="">
                 <ToolCalls />

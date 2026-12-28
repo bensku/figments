@@ -27,7 +27,10 @@ interface SpaceContextValue {
     denied: boolean;
 }
 
-const SpaceContext = createContext<SpaceContextValue | null>(null);
+/**
+ * Use SpaceProvider instead, unless there is no server to get the space from.
+ */
+export const SpaceContext = createContext<SpaceContextValue | null>(null);
 
 interface SpaceProviderProps {
     spaceId: string | null;

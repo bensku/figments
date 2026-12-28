@@ -26,6 +26,15 @@ export const ProjectTable = table(
 );
 
 /**
+ * How much of thinking and tool calls is shown without opening anything:
+ * one line about all of them, steps where similar calls are grouped, or
+ * every call, including code that models run.
+ */
+export const ToolActivity = z.enum(['summary', 'steps', 'everything']);
+
+export type ToolActivity = z.output<typeof ToolActivity>;
+
+/**
  * Table with one row that contains user's personal settings.
  * These apply in ALL projects.
  */
@@ -40,10 +49,9 @@ export const UserSettingsTable = table(
         showReplySuggestions: z.boolean().default(true).optional(),
 
         /**
-         * Whether or not to show code that models run in their sandboxes.
-         * Tools that the code calls are shown regardless.
+         * How much of thinking and tool calls is shown.
          */
-        showCodeExecution: z.boolean().default(false).optional(),
+        toolActivity: ToolActivity.default('summary').optional(),
 
         /**
          * When typing message, by default Enter adds a new line, while

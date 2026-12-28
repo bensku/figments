@@ -1,5 +1,5 @@
 import type { Row } from '@bensku/y-query';
-import { ChevronRight, File as FileIcon, ImageIcon } from 'lucide-react';
+import { File as FileIcon, ImageIcon } from 'lucide-react';
 import {
     Children,
     cloneElement,
@@ -26,6 +26,7 @@ import {
     toolCallRenderers,
 } from './tools';
 import { AgentCallRenderer, isAgentCallInput } from './tools/agent-call';
+import { ToolExpandButton } from './tools/shared';
 
 type Fragment = Row<typeof FragmentTable>;
 type FragmentData = Fragment['data'];
@@ -62,7 +63,10 @@ const MarkdownImage: Components['img'] = ({ src, alt }) => {
  */
 const MARKDOWN_COMPONENTS: Components = { img: MarkdownImage };
 
-function ThinkingFragment({ fragment }: FragmentProps<'thinking'>) {
+export function ThinkingFragment({
+    fragment,
+    label = 'Thinking',
+}: FragmentProps<'thinking'> & { label?: string }) {
     const [expanded, setExpanded] = useState(false);
     const [content, setContent] = useState(fragment.data.text.toString());
 
@@ -76,21 +80,13 @@ function ThinkingFragment({ fragment }: FragmentProps<'thinking'>) {
 
     return (
         <div className="text-sm">
-            <button
-                type="button"
-                onClick={(e) => {
-                    e.stopPropagation();
-                    setExpanded(!expanded);
-                }}
-                className="inline-flex items-center gap-1 rounded-inner text-fg-subtle hover:text-fg-muted transition-colors focus-visible:focus-ring"
+            <ToolExpandButton
+                expanded={expanded}
+                onToggle={() => setExpanded(!expanded)}
+                muted
             >
-                <ChevronRight
-                    className={`w-3 h-3 transition-transform duration-150 ${expanded ? 'rotate-90' : ''}`}
-                    fill="currentColor"
-                    aria-hidden="true"
-                />
-                <span>Thinking</span>
-            </button>
+                {label}
+            </ToolExpandButton>
             {expanded && (
                 <div className="mt-2 pl-4 border-l-2 border-line text-fg-muted">
                     <div className="prose prose-sm max-w-none break-words [&>*:first-child]:mt-0 [&>*:last-child]:mb-0 prose-code:before:content-none prose-code:after:content-none">

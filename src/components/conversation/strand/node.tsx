@@ -147,6 +147,10 @@ export const StrandNode = memo(function StrandNode({
                     onClick={() => selectNode(id)}
                     onDoubleClick={() => focusNode(id)}
                     onKeyDown={(e) => {
+                        // Links and buttons in the message have their own use
+                        if (e.target !== e.currentTarget) {
+                            return;
+                        }
                         if (e.key === 'Enter' || e.key === ' ') {
                             e.preventDefault();
                             selectNode(id);

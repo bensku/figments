@@ -146,14 +146,18 @@ test('citations show quotes and why some of them failed', () => {
         { id: 'k7f2', quote: 'As on the page' },
         { error: 'quote not found' },
     ];
-    expect(renderCall('cite', quotes)).toBe('Cite· 2 quotes');
+    expect(renderCall('cite', quotes)).toBe(
+        'Cite· example.com, other.example· 2 quotes',
+    );
     expect(renderCall('cite', quotes.slice(0, 1), json([results[0]]))).toBe(
-        'Cite· 1 quote',
+        'Cite· example.com· 1 quote',
     );
     expect(renderCall('cite', quotes, json(results))).toBe(
-        'Cite· 2 quotes· 1 failed',
+        'Cite· example.com, other.example· 2 quotes· 1 failed',
     );
-    expect(renderCall('cite', quotes, error)).toBe('Cite· 2 quotes· failed');
+    expect(renderCall('cite', quotes, error)).toBe(
+        'Cite· example.com, other.example· 2 quotes· failed',
+    );
 
     const panel = (result: unknown) =>
         text(

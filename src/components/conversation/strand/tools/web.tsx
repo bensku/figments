@@ -6,6 +6,7 @@ import {
     extractHostname,
     formatCharCount,
     isErrorResult,
+    shortList,
     ToolExpandButton,
     ToolExpandPanel,
     useToolExpand,
@@ -44,7 +45,7 @@ export const CiteInputSchema = z.array(
 );
 
 // In the same order as input
-const CiteResults = z.array(
+export const CiteResults = z.array(
     z.union([z.object({ quote: z.string() }), z.object({ error: z.string() })]),
 );
 
@@ -377,12 +378,20 @@ export function CiteCallRenderer({
                 onToggle={toggle}
                 canExpand={canExpand}
             >
-                <span>Cite</span>
-                <span className="ml-1 text-fg-muted">
+                <span className="shrink-0">Cite</span>
+                {quotes.length > 0 && (
+                    <span className="ml-1 truncate">
+                        &middot;{' '}
+                        {shortList(
+                            quotes.map(({ url }) => extractHostname(url)),
+                        )}
+                    </span>
+                )}
+                <span className="ml-1 shrink-0 text-fg-subtle">
                     &middot; {quotes.length} quote{quotes.length !== 1 && 's'}
                 </span>
                 {failed > 0 && (
-                    <span className="ml-1 text-danger-fg">
+                    <span className="ml-1 shrink-0 text-danger-fg">
                         &middot; {failed} failed
                     </span>
                 )}

@@ -12,7 +12,11 @@ import {
 import { PRIVACY_LEVELS, PrivacyBadge } from '@/components/ui/privacy-badge';
 import type { ModelPrivacy } from '@/config/schema';
 import { DEFAULT_MIN_PRIVACY } from '@/llm/privacy';
-import { UserSettingsTable, updateUserSettings } from '@/tables/user';
+import {
+    type ToolActivity,
+    UserSettingsTable,
+    updateUserSettings,
+} from '@/tables/user';
 import {
     DENSITIES,
     type Density,
@@ -71,6 +75,24 @@ const DENSITY_OPTIONS: SegmentFieldOption<Density>[] = DENSITIES.map(
     (density) => ({ value: density.id, label: density.label }),
 );
 
+const TOOL_ACTIVITY_OPTIONS: SegmentFieldOption<ToolActivity>[] = [
+    {
+        value: 'summary',
+        label: 'Summary',
+        description: 'One line about what the model did; open it for details',
+    },
+    {
+        value: 'steps',
+        label: 'Steps',
+        description: 'Steps that the model took, similar tool calls grouped',
+    },
+    {
+        value: 'everything',
+        label: 'Everything',
+        description: 'Every tool call, including code that the model ran',
+    },
+];
+
 const DEFAULT_SETTINGS = UserSettingsTable.type.parse({ key: 'settings' });
 
 export function GeneralSettings({ userDoc }: GeneralSettingsProps) {
@@ -96,9 +118,7 @@ export function GeneralSettings({ userDoc }: GeneralSettingsProps) {
     /**
      * Reset button for a setting, shown when it differs from default.
      */
-    const reset = (
-        key: 'showReplySuggestions' | 'showCodeExecution' | 'sendMessageOn',
-    ) => (
+    const reset = (key: 'showReplySuggestions' | 'sendMessageOn') => (
         <ResetButton
             visible={settings[key] !== DEFAULT_SETTINGS[key]}
             onClick={() => updateSetting(key, undefined)}
@@ -138,13 +158,12 @@ export function GeneralSettings({ userDoc }: GeneralSettingsProps) {
                         }
                         action={reset('showReplySuggestions')}
                     />
-                    <CheckboxField
-                        id="showCodeExecution"
-                        label="Show Code Execution"
-                        description="Display code that models run in their sandboxes; tools called by the code are always shown"
-                        checked={settings.showCodeExecution!}
-                        onChange={(v) => updateSetting('showCodeExecution', v)}
-                        action={reset('showCodeExecution')}
+                    <SegmentedField
+                        name="toolActivity"
+                        label="Tool Activity"
+                        value={settings.toolActivity!}
+                        onChange={(v) => updateSetting('toolActivity', v)}
+                        options={TOOL_ACTIVITY_OPTIONS}
                     />
                 </SettingsSection>
 

@@ -17,7 +17,7 @@ import {
  */
 
 /**
- * Names of the tools that run code in sandbox. Users can hide their calls.
+ * Names of the tools that run code in sandbox.
  */
 export const CODE_EXECUTION_TOOLS = ['bash', 'js'];
 
@@ -88,6 +88,33 @@ function SandboxOutput({ result }: { result: unknown }) {
     );
 }
 
+/**
+ * Shows code that ran in sandbox, and its output.
+ * @param props.input Input of the tool that ran the code.
+ */
+export function CodeDetails({
+    input,
+    result,
+}: {
+    input: unknown;
+    result: unknown;
+}) {
+    const command = BashInputSchema.safeParse(input).data?.command;
+    const code = JsInputSchema.safeParse(input).data?.code;
+    return (
+        <>
+            <div>
+                <Label>{command !== undefined ? 'Command' : 'Code'}</Label>
+                <pre className={CODE_CLASS}>{command ?? code}</pre>
+            </div>
+            <div>
+                <Label>Output</Label>
+                <SandboxOutput result={result} />
+            </div>
+        </>
+    );
+}
+
 export function BashCallRenderer({
     input,
     result,
@@ -106,14 +133,7 @@ export function BashCallRenderer({
             </ToolExpandButton>
             {expanded && (
                 <ToolExpandPanel>
-                    <div>
-                        <Label>Command</Label>
-                        <pre className={CODE_CLASS}>{input.command}</pre>
-                    </div>
-                    <div>
-                        <Label>Output</Label>
-                        <SandboxOutput result={result} />
-                    </div>
+                    <CodeDetails input={input} result={result} />
                 </ToolExpandPanel>
             )}
         </div>
@@ -138,14 +158,7 @@ export function JsCallRenderer({
             </ToolExpandButton>
             {expanded && (
                 <ToolExpandPanel>
-                    <div>
-                        <Label>Code</Label>
-                        <pre className={CODE_CLASS}>{input.code}</pre>
-                    </div>
-                    <div>
-                        <Label>Output</Label>
-                        <SandboxOutput result={result} />
-                    </div>
+                    <CodeDetails input={input} result={result} />
                 </ToolExpandPanel>
             )}
         </div>
