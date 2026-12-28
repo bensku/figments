@@ -1,7 +1,9 @@
 import z from 'zod';
 import type { SandboxTools } from '@/sandbox/api';
-import type { ToolDef } from './define';
+import { SourceStore } from '../cite/sources';
+import type { ToolDef, ToolSandbox } from './define';
 import { toolDocPath } from './docs';
+import { WebAccess } from './web/access';
 
 /**
  * Tool call that has started.
@@ -32,6 +34,11 @@ export interface ToolCallEnd {
 
 export type ToolCallEvent = ToolCallStart | ToolCallEnd;
 
+const NO_SANDBOX: ToolSandbox = {
+    mkdirs: () => Promise.reject(new Error('there is no sandbox')),
+    writeFile: () => Promise.reject(new Error('there is no sandbox')),
+};
+
 /**
  * Runs tools, validating their input and output, and logging all calls.
  */
@@ -45,12 +52,19 @@ export class ToolRunner {
      * @param configs Unvalidated tool configurations, by tool name. Tools
      * without configuration get empty one, which may be fine if their config
      * schema has defaults.
+     * @param sources Web pages and citations of the reply that the tools are
+     * used for.
+     * @param web Decides which URLs can be requested. By default, none.
+     * @param sandbox Where tools can write files. By default, nowhere.
      */
     constructor(
         tools: ToolDef[],
         private readonly log: (event: ToolCallEvent) => void,
         private readonly signal: AbortSignal,
         private readonly configs: Record<string, unknown> = {},
+        private readonly sources: SourceStore = new SourceStore(),
+        private readonly web: WebAccess = new WebAccess(),
+        private readonly sandbox: ToolSandbox = NO_SANDBOX,
     ) {
         this.tools = new Map(tools.map((tool) => [tool.name, tool]));
     }
@@ -101,6 +115,9 @@ export class ToolRunner {
                     callId,
                     signal: this.signal,
                     config,
+                    sources: this.sources,
+                    web: this.web,
+                    sandbox: this.sandbox,
                 }),
                 `output of ${name}`,
             );

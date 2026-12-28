@@ -1,4 +1,7 @@
 import type z from 'zod';
+import type { Sandbox } from '@/sandbox/api';
+import type { SourceStore } from '../cite/sources';
+import type { WebAccess } from './web/access';
 
 /**
  * Context of a tool call.
@@ -19,7 +22,31 @@ export interface ToolContext<C extends z.ZodObject = z.ZodObject> {
      * cancelled.
      */
     signal: AbortSignal;
+
+    /**
+     * Web pages that the model has retrieved. Tools that give pages to the
+     * model should add them here, so that it can cite them.
+     */
+    sources: SourceStore;
+
+    /**
+     * Decides which URLs the model may request. Tools that make requests to
+     * URLs from the model must ask this first.
+     */
+    web: WebAccess;
+
+    /**
+     * Sandbox of the code that called the tool. Write large or binary results
+     * to a file there instead of returning them. Returned data is copied many
+     * times on its way to the code, and sandboxes don't have much memory.
+     */
+    sandbox: ToolSandbox;
 }
+
+/**
+ * What tools may do with the sandbox.
+ */
+export type ToolSandbox = Pick<Sandbox, 'mkdirs' | 'writeFile'>;
 
 /**
  * Tool that code running in sandbox can call.

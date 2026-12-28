@@ -6,6 +6,8 @@ import {
     tryConvertToText as convertToText,
     loadAttachment,
 } from './attachment';
+import { stripCitationMarkers } from './cite/marker';
+import { citationIds } from './cite/sources';
 import type { Model } from './model';
 import type { SkillSet } from './skill';
 import { renderSkillInstructions, skillDir } from './skill/render';
@@ -140,6 +142,17 @@ async function toMessages(
         for (const part of allParts) {
             if (part.type === 'text' && 'providerOptions' in part) {
                 delete part.providerOptions;
+            }
+        }
+    }
+    // Citations can't be used without tools, and would end up in e.g. summaries
+    if (filterToolUse) {
+        const ids = citationIds(fragments);
+        for (const part of allParts) {
+            if (part.type === 'text' && part.text !== undefined) {
+                part.text = stripCitationMarkers(part.text, (id) =>
+                    ids.has(id),
+                );
             }
         }
     }
@@ -357,6 +370,12 @@ async function toPart(
                 };
             }
         }
+        case 'citation':
+            // Model saw these as output of the code that created them
+            return [];
+        case 'links':
+            // Already in text; only for deciding what can be requested
+            return [];
         case 'turn_end':
             return {
                 type: 'turn_end',

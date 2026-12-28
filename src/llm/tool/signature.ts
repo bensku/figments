@@ -32,6 +32,10 @@ function schemaToTs(schema: JsonSchema | boolean, indent: string): string {
     if (typeof schema === 'boolean') {
         return schema ? 'unknown' : 'never';
     }
+    // Set with .meta() for types that JSON schema can't represent
+    if (typeof schema.tsType === 'string') {
+        return schema.tsType;
+    }
     if (schema.const !== undefined) {
         return JSON.stringify(schema.const);
     }

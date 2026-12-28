@@ -2,6 +2,8 @@ import { and, any, eq, select } from '@bensku/y-query';
 import type * as Y from 'yjs';
 import { FragmentTable, NodeTable } from '@/tables/node';
 import type { SpaceDigest } from '@/tables/project';
+import { stripCitationMarkers } from './cite/marker';
+import { citationIds } from './cite/sources';
 
 /*
  * Conversation tree of a space, as input for its digest.
@@ -63,11 +65,16 @@ export function readTree(doc: Y.Doc): TreeNode[] {
             FragmentTable,
             and(eq('node', node.key), eq('role', 'main')),
         ).sort((a, b) => a.offset - b.offset);
+        const citations = citationIds(fragments);
         const texts: string[] = [];
         const extras = new Set<string>();
         for (const { data } of fragments) {
             if (data.type === 'text') {
-                texts.push(data.text.toString());
+                texts.push(
+                    stripCitationMarkers(data.text.toString(), (id) =>
+                        citations.has(id),
+                    ),
+                );
             } else if (data.type === 'toolCall' && data.parent === undefined) {
                 extras.add(`used tool ${data.toolName}`);
             } else if (data.type === 'file') {

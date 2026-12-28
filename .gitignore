@@ -34,6 +34,9 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 .DS_Store
 .devtools
 
-figments.toml
-figments.dev.toml
-local
+/figments.toml
+/figments.dev.toml
+/local
+
+# raw model outputs of evals
+evals/*/results

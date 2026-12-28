@@ -168,6 +168,24 @@ export const FragmentTable = table(
                 mediaType: z.string(),
                 filename: z.string(),
             }),
+            /**
+             * Quote from a web page that text of this node may cite. The text
+             * has markers with id of the citation, see llm/cite/marker.ts.
+             */
+            z.object({
+                type: z.literal('citation'),
+                id: z.string(),
+                citation: Citation,
+            }),
+            /**
+             * Links from web pages that text of this node mentions. Later
+             * replies may open these, see llm/tool/web/access.ts. URLs that
+             * the model made up must not be here!
+             */
+            z.object({
+                type: z.literal('links'),
+                urls: z.array(z.string()),
+            }),
             z.object({
                 type: z.literal('turn_end'),
             }),

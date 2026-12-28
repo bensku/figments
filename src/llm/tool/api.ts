@@ -28,6 +28,14 @@ export function registerTool<
 }
 
 /**
+ * Checks if a tool exists on this instance.
+ * @param name Tool name.
+ */
+export function hasTool(name: string): boolean {
+    return TOOL_MAP.has(name);
+}
+
+/**
  * Local tools of a persona.
  */
 export interface PersonaTools {

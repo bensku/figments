@@ -19,6 +19,7 @@ import { usePersona } from '@/hooks/usePersonas';
 import type { Citation } from '@/llm/citation';
 import type { FragmentTable } from '@/tables/node';
 import { isInlineMediaType } from '@/utils/media-type';
+import { remarkCitations } from './citation-plugin';
 import {
     GenericToolCallRenderer,
     GenericToolResultRenderer,
@@ -107,6 +108,8 @@ function ThinkingFragment({ fragment }: FragmentProps<'thinking'>) {
     );
 }
 
+const NO_SOURCES: Map<string, Citation> = new Map();
+
 // Marker for citation insertion points in Markdown (using Unicode private use area)
 const CITE_MARKER = '\uE000';
 
@@ -161,11 +164,15 @@ function CitationBadge({ citation }: { citation: Citation }) {
  * bullets (the *'s) to be in different fragments than the list items' content.
  *
  * Citations are inserted inline using markers that get replaced in rendering.
+ * @param props.sources Citations that the model refers to in the text, by id.
+ * Citations that provider attached to fragments don't need to be here.
  */
 export function TextFragmentGroup({
     fragments,
+    sources = NO_SOURCES,
 }: {
     fragments: TextFragment[];
+    sources?: Map<string, Citation>;
 }) {
     // Build combined content with citation markers, and collect citations
     const { combinedContent, citations } = useMemo(() => {
@@ -227,6 +234,11 @@ export function TextFragmentGroup({
         // recursively handles inline elements (strong, em, a, etc.) via cloneElement
         return {
             ...MARKDOWN_COMPONENTS,
+            // Only from remarkCitations; raw HTML in Markdown is not rendered
+            cite: ({ id }) => {
+                const citation = id ? sources.get(id) : undefined;
+                return citation ? <CitationBadge citation={citation} /> : null;
+            },
             p: ({ children, ...props }) => (
                 <p {...props}>{process(children)}</p>
             ),
@@ -261,12 +273,18 @@ export function TextFragmentGroup({
                 <h6 {...props}>{process(children)}</h6>
             ),
         };
-    }, [citations]);
+    }, [citations, sources]);
 
     return (
         <div className="prose max-w-none break-words [&>*:first-child]:mt-0 [&>*:last-child]:mb-0 prose-headings:text-lg prose-headings:font-semibold prose-h1:text-xl prose-code:before:content-none prose-code:after:content-none">
             <Markdown
-                remarkPlugins={[remarkGfm]}
+                remarkPlugins={[
+                    remarkGfm,
+                    [
+                        remarkCitations,
+                        { isKnown: (id: string) => sources.has(id) },
+                    ],
+                ]}
                 rehypePlugins={[rehypeHighlight]}
                 components={components}
             >
@@ -461,6 +479,8 @@ const fragmentRenderers: Record<
     toolCall: ToolCallFragment as FragmentComponent,
     toolResult: ToolResultFragment as FragmentComponent,
     file: FileFragment as FragmentComponent,
+    citation: null, // Shown where text refers to it
+    links: null, // Already in text
     turn_end: null, // Invisible on client
     error: ErrorFragment as FragmentComponent,
     warning: WarningFragment as FragmentComponent,

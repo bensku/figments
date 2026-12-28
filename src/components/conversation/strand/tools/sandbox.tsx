@@ -2,7 +2,13 @@ import z from 'zod';
 import { useAttachmentUrl } from '@/hooks/useAttachmentUrl';
 import { FileToolOutput } from '@/llm/tool/file-output';
 import { isInlineMediaType } from '@/utils/media-type';
-import { ToolExpandButton, ToolExpandPanel, useToolExpand } from './shared';
+import {
+    CODE_CLASS,
+    isErrorResult,
+    ToolExpandButton,
+    ToolExpandPanel,
+    useToolExpand,
+} from './shared';
 
 /**
  * Renderers of the tools that models use to access their sandbox, see
@@ -19,19 +25,8 @@ export const BashInputSchema = z.object({ command: z.string() });
 export const JsInputSchema = z.object({ code: z.string() });
 export const LoadSkillInputSchema = z.object({ name: z.string() });
 
-const CODE_CLASS =
-    'text-xs font-mono bg-code-surface rounded-control p-2 max-h-64 overflow-y-auto whitespace-pre-wrap break-words text-fg-muted';
-
 function Label({ children }: { children: string }) {
     return <div className="text-xs text-fg-subtle mb-1">{children}</div>;
-}
-
-/**
- * Checks if a tool result, as stored in tool result fragments, is an error.
- */
-function isErrorResult(result: unknown): boolean {
-    const type = (result as { type?: unknown } | null | undefined)?.type;
-    return type === 'error-text' || type === 'error-json';
 }
 
 /**

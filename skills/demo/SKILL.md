@@ -3,7 +3,8 @@
 name: demo
 # Skill description to show in the skill list.
 description: Does nothing. Use when user asks to check if skills are working.
-# Space-separated list of tools recommended by this skill. These are allowed be default if the skill is allowed
+# Space-separated list of tools used by this skill. These are allowed by default if the skill is allowed
+# If any of them does not exist on the instance, the skill is disabled!
 # If tool requires approval, this does NOT bypass that!
 allowed-tools: noop echo
 ---

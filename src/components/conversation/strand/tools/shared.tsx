@@ -14,6 +14,20 @@ export type ToolResultRenderer = (props: {
 
 // Shared components
 
+/**
+ * Style of code, tool output and other preformatted text.
+ */
+export const CODE_CLASS =
+    'text-xs font-mono bg-code-surface rounded-control p-2 max-h-64 overflow-y-auto whitespace-pre-wrap break-words text-fg-muted';
+
+/**
+ * Checks if a tool result, as stored in tool result fragments, is an error.
+ */
+export function isErrorResult(result: unknown): boolean {
+    const type = (result as { type?: unknown } | null | undefined)?.type;
+    return type === 'error-text' || type === 'error-json';
+}
+
 export function ToolExpandButton({
     expanded,
     onToggle,
@@ -47,7 +61,7 @@ export function ToolExpandButton({
         >
             {canExpand && (
                 <ChevronRight
-                    className={`w-3 h-3 transition-transform duration-150 ${expanded ? 'rotate-90' : ''}`}
+                    className={`w-3 h-3 shrink-0 transition-transform duration-150 ${expanded ? 'rotate-90' : ''}`}
                     fill="currentColor"
                     aria-hidden="true"
                 />

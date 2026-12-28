@@ -26,6 +26,7 @@ import {
     extractDocumentCitation,
     extractRawCitation,
 } from './citation';
+import { earlierCitations, SourceStore } from './cite/sources';
 import { appendPromptSuffix, loadContext, systemPrompt } from './context';
 import {
     applyPrefill,
@@ -39,6 +40,7 @@ import { PROVIDER_QUIRKS } from './feature/quirk';
 import { MODEL_MAP, type Model } from './model';
 import { getPersona } from './persona';
 import { meetsPrivacy } from './privacy';
+import { keepReferences } from './references';
 import { type ActiveSandbox, checkpointSandbox, newSandbox } from './sandbox';
 import { skillsForPersona } from './skill';
 import { installSkills } from './skill/install';
@@ -46,7 +48,9 @@ import { skillTools } from './skill/tool';
 import { toolsForPersona } from './tool';
 import { installToolDocs } from './tool/docs';
 import { isFileToolOutput, viewableMediaTypes } from './tool/files';
-import { type ToolCallStart, ToolRunner } from './tool/runner';
+import { toolCallLogger } from './tool/log';
+import { ToolRunner } from './tool/runner';
+import { conversationWebAccess, type WebAccess } from './tool/web/access';
 import { conversationUploads, installUploads, type Upload } from './upload';
 import { FragmentWriter } from './writer';
 
@@ -189,6 +193,14 @@ export async function generateFragments(
 
     let uploads: Map<string, Upload> | undefined;
 
+    // Web pages that the model retrieves, and what it cites from them
+    const sources = new SourceStore(
+        (id, citation) => writer.fragment({ type: 'citation', id, citation }),
+        earlierCitations(doc, node),
+    );
+    // Which URLs the model may request with tools, if it has any
+    let web: WebAccess | undefined;
+
     let errored = false;
     let inputTokens: number | undefined;
     let cachedInputTokens: number | undefined;
@@ -226,46 +238,18 @@ export async function generateFragments(
                 conversationUploads(doc, node),
             );
 
-            // Pair tool results to their calls
-            const guestCalls = new Map<string, ToolCallStart>();
+            web = conversationWebAccess(doc, node, CONFIG.tools.web, [
+                persona.systemPrompt ?? '',
+                persona.promptSuffix ?? '',
+            ]);
             const guestToolRunner = new ToolRunner(
                 guestTools.tools,
-                (event) => {
-                    if (event.type === 'start') {
-                        // Tool call
-                        guestCalls.set(event.callId, event);
-                        writer.fragment({
-                            type: 'toolCall',
-                            callId: event.callId,
-                            toolName: event.toolName,
-                            input: displayValue(event.input),
-                            parent: event.parentId,
-                        });
-                        return;
-                    }
-                    // Tool result... ?
-                    const call = guestCalls.get(event.callId);
-                    guestCalls.delete(event.callId);
-                    if (!call) {
-                        return; // ???
-                    }
-                    writer.fragment({
-                        type: 'toolResult',
-                        callId: event.callId,
-                        toolName: call.toolName,
-                        // Same shapes as results of model's calls have
-                        output:
-                            event.error === undefined
-                                ? {
-                                      type: 'json',
-                                      value: displayValue(event.output) ?? null,
-                                  }
-                                : { type: 'error-text', value: event.error },
-                        parent: call.parentId,
-                    });
-                },
+                toolCallLogger(writer),
                 guestToolAbort.signal,
                 guestTools.configs,
+                sources,
+                web,
+                sandbox,
             );
             // Files that model views are kept, since they are part of the context
             const mediaTypes = viewableMediaTypes(model);
@@ -395,6 +379,7 @@ export async function generateFragments(
                     },
                 });
             } else if (current.data.type === 'text') {
+                sources.keepCitedIn(current.data.text.toString());
                 update(doc, FragmentTable, {
                     key: current.key,
                     data: {
@@ -743,6 +728,7 @@ export async function generateFragments(
     }
 
     guestToolAbort.abort();
+    keepReferences(doc, node, writer, sources, web);
 
     // Track token statistics
     update(doc, NodeTable, {
@@ -839,30 +825,6 @@ async function finishNode(
             }
         });
     }
-}
-
-/**
- * Maximum size of tool input or output that is stored for display, as
- * characters of JSON.
- */
-const MAX_DISPLAY_CHARS = 100_000;
-
-/**
- * Prepares a value that a tool called from sandbox took or returned for
- * storing in a fragment. Such values are only displayed, and may be large,
- * e.g. whole web pages that code then filters.
- * @returns The value, or the beginning of it as JSON text, if it is large.
- */
-function displayValue(value: unknown): unknown {
-    let json: string;
-    try {
-        json = JSON.stringify(value) ?? '';
-    } catch {
-        return String(value);
-    }
-    return json.length > MAX_DISPLAY_CHARS
-        ? `${json.slice(0, MAX_DISPLAY_CHARS)}\n[... ${json.length - MAX_DISPLAY_CHARS} characters omitted ...]`
-        : value;
 }
 
 async function generateSummary(

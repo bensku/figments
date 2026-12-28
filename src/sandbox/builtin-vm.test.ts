@@ -11,6 +11,7 @@ import z from 'zod';
 import { installSkills } from '@/llm/skill/install';
 import type { ToolDef } from '@/llm/tool/define';
 import { type ToolCallEvent, ToolRunner } from '@/llm/tool/runner';
+import { MAX_DOWNLOAD_BYTES } from '@/llm/tool/web/api';
 import { type Sandbox, SandboxExecError } from './api';
 import { BuiltinVmRuntime } from './builtin-vm';
 
@@ -135,6 +136,41 @@ describe.skipIf(!IMAGE)('builtin VM sandbox', () => {
             events.filter((e) => e.type === 'start').map((e) => e.parentId),
         ).toEqual(['run-js', 'run-js']);
     });
+
+    test(
+        'has enough memory for the largest downloads',
+        async () => {
+            // Written while code waits, like download tool does
+            const content = new Uint8Array(MAX_DOWNLOAD_BYTES).fill(0xff);
+            const save: ToolDef = {
+                name: 'save',
+                description: 'Saves a file',
+                input: z.string(),
+                output: z.null(),
+                execute: async (path: string, { sandbox }) => {
+                    await sandbox.writeFile(path, content);
+                    return null;
+                },
+            };
+            const runner = new ToolRunner(
+                [save],
+                () => {},
+                new AbortController().signal,
+                undefined,
+                undefined,
+                undefined,
+                sandbox,
+            );
+            const code = `const paths = ['/tmp/large1', '/tmp/large2'];
+                await Promise.all(paths.map((path) => tools.save(path)));
+                paths.map((path) => Bun.file(path).size).join()`;
+            expect(
+                await text(sandbox.runJs(code, runner.forSandbox('run-js'))),
+            ).toBe(`${content.length},${content.length}\n`);
+            await sandbox.runShell('rm /tmp/large1 /tmp/large2');
+        },
+        TIMEOUT_MS,
+    );
 
     test(
         'forks from checkpoint',

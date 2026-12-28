@@ -66,7 +66,7 @@ export function SettingsModal({
                         activeTab={activeTab}
                         onTabChange={setActiveTab}
                     />
-                    <div className="flex-1 min-h-0">
+                    <div className="flex-1 min-w-0">
                         {activeTab === 'general' && (
                             <GeneralSettings userDoc={userDoc} />
                         )}

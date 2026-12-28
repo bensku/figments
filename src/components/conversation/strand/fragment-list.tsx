@@ -3,6 +3,7 @@ import { useQuery, useRow } from '@bensku/y-query-react';
 import { useMemo } from 'react';
 import { useSpaceDoc } from '@/context/space';
 import { useOptionalUser } from '@/context/user';
+import type { Citation } from '@/llm/citation';
 import { FragmentTable, NodeTable } from '@/tables/node';
 import { UserSettingsTable } from '@/tables/user';
 import {
@@ -86,6 +87,10 @@ export function groupFragments(fragments: Fragment[]): FragmentGroup[] {
             }
             // Orphaned result (shouldn't happen normally)
             groups.push({ type: 'other', fragment });
+        } else if (fragment.data.type === 'citation') {
+            // Shown by the text that cites it; must not split text groups
+        } else if (fragment.data.type === 'links') {
+            // Not shown
         } else {
             // Non-text fragment, keep separate
             groups.push({ type: 'other', fragment });
@@ -174,6 +179,16 @@ export function NodeFragmentList({
         return groupFragments(filtered);
     }, [fragments, skipFinalText, showCodeExecution]);
 
+    const sources = useMemo(() => {
+        const sources = new Map<string, Citation>();
+        for (const { data } of fragments) {
+            if (data.type === 'citation') {
+                sources.set(data.id, data.citation);
+            }
+        }
+        return sources;
+    }, [fragments]);
+
     return (
         <div className="space-y-2 overflow-x-auto">
             {fragmentGroups.length > 0 ? (
@@ -183,6 +198,7 @@ export function NodeFragmentList({
                             <TextFragmentGroup
                                 key={group.fragments[0]?.key}
                                 fragments={group.fragments}
+                                sources={sources}
                             />
                         );
                     }

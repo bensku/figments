@@ -176,16 +176,37 @@ describe('tools', () => {
         },
     };
 
+    const bytes: ToolDef = {
+        name: 'bytes',
+        description: 'Returns binary data',
+        input: z.object({ size: z.number() }),
+        output: z.instanceof(Uint8Array),
+        execute: async ({ size }: { size: number }) =>
+            new Uint8Array(size).fill(0xff),
+    };
+
     let events: ToolCallEvent[];
     let runner: ToolRunner;
 
     beforeAll(() => {
         events = [];
         runner = new ToolRunner(
-            [echo, fail, sleep],
+            [echo, fail, sleep, bytes],
             (event) => events.push(event),
             new AbortController().signal,
         );
+    });
+
+    test('can return binary data that code saves to a file', async () => {
+        // Much more than this would exceed message size limit of Cap'n Web, or
+        // memory of the sandbox; tools should write large files by themselves
+        const size = 16 * 1024 * 1024;
+        const path = join(dir, 'download.bin');
+        const code = `await Bun.write(${JSON.stringify(path)}, await tools.bytes({ size: ${size} }))`;
+        expect(await run(code, runner.forSandbox('call-1'))).toBe(`${size}\n`);
+        const saved = await Bun.file(path).bytes();
+        expect(saved.length).toBe(size);
+        expect(saved.every((byte) => byte === 0xff)).toBe(true);
     });
 
     test('are available in global tools object', async () => {
@@ -199,7 +220,7 @@ describe('tools', () => {
     test('can be listed', async () => {
         expect(
             await run('Object.keys(tools).join()', runner.forSandbox('call-2')),
-        ).toBe('echo,fail,sleep\n');
+        ).toBe('echo,fail,sleep,bytes\n');
         // Each evaluation has only tools given to it
         expect(await run('Object.keys(tools).length')).toBe('0\n');
     });

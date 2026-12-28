@@ -20,6 +20,16 @@ import {
     LoadSkillInputSchema,
 } from './sandbox';
 import type { ToolCallRenderer, ToolResultRenderer } from './shared';
+import {
+    CiteCallRenderer,
+    CiteInputSchema,
+    DownloadCallRenderer,
+    DownloadInputSchema,
+    WebFetchCallRenderer,
+    WebSearchCallRenderer,
+    WebSearchInputSchema,
+    WebUrlInputSchema,
+} from './web';
 
 export { GenericToolCallRenderer, GenericToolResultRenderer };
 export type { ToolCallRenderer, ToolResultRenderer };
@@ -113,5 +123,31 @@ export const toolCallRenderers: Record<string, ToolCallRenderer> = {
         LoadSkillInputSchema,
         ANY_RESULT,
         LoadSkillCallRenderer,
+    ),
+    // Our own web tools, called by code in sandbox; web_search and web_fetch
+    // are Anthropic's. The renderers also show errors, so they need any result.
+    webSearch: withCallValidation(
+        'webSearch',
+        WebSearchInputSchema,
+        ANY_RESULT,
+        WebSearchCallRenderer,
+    ),
+    webFetch: withCallValidation(
+        'webFetch',
+        WebUrlInputSchema,
+        ANY_RESULT,
+        WebFetchCallRenderer,
+    ),
+    download: withCallValidation(
+        'download',
+        DownloadInputSchema,
+        ANY_RESULT,
+        DownloadCallRenderer,
+    ),
+    cite: withCallValidation(
+        'cite',
+        CiteInputSchema,
+        ANY_RESULT,
+        CiteCallRenderer,
     ),
 };

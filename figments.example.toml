@@ -203,3 +203,19 @@ displayName = "Local VM"
 # Optional, shown to users in persona editor
 description = "Linux VM with Python, Bun and various tools."
 type = "microvm"
+
+# Web search and fetch tools, and the web-search skill that uses them
+# If left out, they are not available
+# Search providers are "staan" (needs STAAN_API_KEY env var) and "parallel" (needs PARALLEL_API_KEY env var)
+#[tools.web]
+#searchProvider = "parallel"
+#fetchProvider = "parallel"
+# With fetchProvider = "local", get pages that it can't read (e.g. PDFs) from here
+#fallbackFetchProvider = "parallel"
+# Models can fetch any page from these hosts; from others, only URLs that they
+# got from the user, search results or links of other pages. This prevents web
+# pages from tricking models to leak data in URLs. Replaces the default list,
+# which has e.g. GitHub and Wikipedia
+#trustedHosts = [ "github.com", "raw.githubusercontent.com", "*.wikipedia.org" ]
+# Maximum number of searches, fetches and downloads per reply
+#maxRequests = 100

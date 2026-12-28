@@ -401,6 +401,75 @@ export const SandboxConfig = z.object({
     options: z.optional(z.looseObject({})),
 });
 
+export const WebConfig = z.object({
+    /**
+     * Provider for searching the web. API keys are read from STAAN_API_KEY
+     * and PARALLEL_API_KEY environment variables.
+     */
+    searchProvider: z.enum(['staan', 'parallel']),
+
+    /**
+     * Provider for fetching individual pages. 'local' fetches them directly
+     * from the machine that Figments runs on, but can't read PDFs or pages that
+     * need JavaScript.
+     *
+     * Files are always downloaded directly, no matter what this is. Direct
+     * connections are only made to public addresses outside networks of this
+     * machine. If you do IP whitelisting, don't whitelist the server running
+     * Figments!
+     */
+    fetchProvider: z.enum(['local', 'parallel']),
+
+    /**
+     * Provider for pages that fetchProvider can't read, e.g. PDFs and pages
+     * that block it or need JavaScript. URLs of those pages are sent to it.
+     * Not used for URLs whose redirects must be checked; see trustedHosts.
+     */
+    fallbackFetchProvider: z.enum(['parallel']).optional(),
+
+    /**
+     * Hosts whose all pages can be fetched. "*.example.com" means all
+     * subdomains of example.com. From other hosts, the model can only fetch
+     * URLs that it has seen (in user messages, search results or previously
+     * fetched pages). This provides some protection against data exfiltration
+     * via prompt injections, though this is imperfect.
+     *
+     * Do not add hosts that show to others what was requested from them, e.g.
+     * with forms or public logs, or that redirect to any URL. Redirects are only
+     * checked by local fetchProvider!
+     */
+    trustedHosts: z
+        .array(z.string().regex(/^(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)+$/))
+        .default([
+            'github.com',
+            'api.github.com',
+            'raw.githubusercontent.com',
+            // Downloads from GitHub redirect to these
+            'codeload.github.com',
+            'objects.githubusercontent.com',
+            'release-assets.githubusercontent.com',
+            '*.wikipedia.org',
+            'www.npmjs.com',
+            'registry.npmjs.org',
+            'developer.mozilla.org',
+        ]),
+
+    /**
+     * How many searches, fetches and downloads the model can do in total
+     * while writing one reply. This serves as additional safeguard against
+     * prompt injection.
+     */
+    maxRequests: z.int().positive().default(80),
+});
+
+export const ToolsConfig = z.object({
+    /**
+     * Web search and fetch configuration. If not set, web tools and the
+     * web-search skill are not available.
+     */
+    web: WebConfig.optional(),
+});
+
 export const Config = z.object({
     auth: AuthConfig,
     summarizer: z.object({
@@ -439,7 +508,14 @@ export const Config = z.object({
     skills: InstanceSkillsConfig.default({
         loadDirectories: ['skills'],
     }),
+    /**
+     * Instance sandbox configuration.
+     */
     sandboxes: z.array(SandboxConfig).default([]),
+    /**
+     * Instance tool configuration.
+     */
+    tools: ToolsConfig.default({}),
 });
 
 export type Config = z.output<typeof Config>;
@@ -449,4 +525,5 @@ export type ModelConfig = z.output<typeof ModelConfig>;
 export type DiscoverConfig = z.output<typeof DiscoverConfig>;
 export type FeatureConfig = z.output<typeof FeatureConfig>;
 export type ToolConfig = z.output<typeof ToolConfig>;
+export type WebConfig = z.output<typeof WebConfig>;
 export type SkillsConfig = z.output<typeof SkillsConfig>;

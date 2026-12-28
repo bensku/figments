@@ -3,6 +3,8 @@ import { readdir } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import z from 'zod';
 import { CONFIG } from '@/config';
+// Not from tool/api, because tools must be registered before skills are loaded
+import { hasTool } from '../tool';
 import type { Skill, SkillMetadata } from '.';
 
 const SkillFrontmatter = z.object({
@@ -101,14 +103,24 @@ export async function loadSkillsFromDir(dir: string): Promise<Skill[]> {
 }
 
 /**
- * Skills for checking that skills work. They use debug tools (see
- * tool/debug.ts), and like them, are not available in production.
+ * Checks if all tools that a skill uses exist on this instance. Tools may be
+ * missing e.g. because they have not been configured, or are only for
+ * development. Instructions of the skill would be misleading without them.
  */
-const DEBUG_SKILLS = new Set(['demo']);
+function hasRequiredTools(skill: Skill): boolean {
+    const missing = skill.allowedTools.filter((name) => !hasTool(name));
+    if (missing.length > 0) {
+        // Usually intentional, but this could also be a typo in the skill
+        console.info(
+            `Skill ${skill.name} is disabled, because these tools are not available: ${missing.join(', ')}`,
+        );
+    }
+    return missing.length === 0;
+}
 
 /**
  * Loads skills from directories specified in instance configuration.
- * @returns Discovered skills.
+ * @returns Discovered skills, except those whose tools are not available.
  * @throws Error If a skill is invalid, or two skills share a name.
  */
 export async function loadInstanceSkills(): Promise<Skill[]> {
@@ -116,11 +128,7 @@ export async function loadInstanceSkills(): Promise<Skill[]> {
         await Promise.all(CONFIG.skills.loadDirectories.map(loadSkillsFromDir))
     )
         .flat()
-        .filter(
-            (skill) =>
-                process.env.NODE_ENV !== 'production' ||
-                !DEBUG_SKILLS.has(skill.name),
-        );
+        .filter(hasRequiredTools);
     const seen = new Set<string>();
     for (const skill of skills) {
         if (seen.has(skill.name)) {
