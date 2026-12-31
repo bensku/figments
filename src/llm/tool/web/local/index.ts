@@ -1,5 +1,6 @@
 import type { IncomingHttpHeaders } from 'node:http';
 import z from 'zod';
+import { limiter } from '@/utils/limiter';
 import {
     type FetchedPage,
     type FetchProvider,
@@ -22,7 +23,7 @@ const CONVERT_PATH = `${import.meta.dir}/convert.ts`;
  * How many pages and files are fetched at once. Others wait for their turn.
  * They are kept in memory, and converting pages takes CPU time.
  */
-const MAX_CONCURRENT = 6;
+const limited = limiter(6);
 
 const ACCEPT_PAGE =
     'text/html,application/xhtml+xml,text/markdown;q=0.9,text/plain;q=0.8,*/*;q=0.5';
@@ -174,33 +175,4 @@ function sniffType(content: Uint8Array): string {
     )
         ? 'text/html'
         : 'text/plain';
-}
-
-let running = 0;
-const waiting: (() => void)[] = [];
-
-/**
- * Runs a function when there are not too many others running.
- */
-async function limited<T>(
-    signal: AbortSignal,
-    run: () => Promise<T>,
-): Promise<T> {
-    if (running >= MAX_CONCURRENT) {
-        // Whoever finishes gives its place to us
-        await new Promise<void>((resolve) => waiting.push(resolve));
-    } else {
-        running++;
-    }
-    try {
-        signal.throwIfAborted();
-        return await run();
-    } finally {
-        const next = waiting.shift();
-        if (next) {
-            next();
-        } else {
-            running--;
-        }
-    }
 }

@@ -151,14 +151,5 @@ data (e.g. images, archives). For PDFs, try `webFetch` first; it can often read
 them. The same URLs are allowed as with `webFetch`.
 Files larger than 100 MiB can't be downloaded.
 
-To read a PDF that you downloaded, extract its text and then read it like web pages:
-```ts
-import { pdfText } from '/skills/web-search/pdf.ts';
-
-await tools.download({ url: 'https://example.com/example.pdf', path: '/tmp/example.pdf' });
-// Takes path of a PDF; throws if it has no text (e.g. scanned pages)
-const text = await pdfText('/tmp/example.pdf');
-// => text of all pages, each starting with a line like '--- Page 1 ---'
-// If you need tables, try pdfText(path, { layout: true })
-findText(text, /keyword|synonym/i);
-```
+To work with PDFs and other documents, use the `documents` skill. If it is not
+available, notify the user; do not guess!

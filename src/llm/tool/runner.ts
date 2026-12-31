@@ -36,6 +36,8 @@ export type ToolCallEvent = ToolCallStart | ToolCallEnd;
 
 const NO_SANDBOX: ToolSandbox = {
     mkdirs: () => Promise.reject(new Error('there is no sandbox')),
+    readFile: () => Promise.reject(new Error('there is no sandbox')),
+    runShell: () => Promise.reject(new Error('there is no sandbox')),
     writeFile: () => Promise.reject(new Error('there is no sandbox')),
 };
 
@@ -55,7 +57,8 @@ export class ToolRunner {
      * @param sources Web pages and citations of the reply that the tools are
      * used for.
      * @param web Decides which URLs can be requested. By default, none.
-     * @param sandbox Where tools can write files. By default, nowhere.
+     * @param sandbox Where tools can access files and run commands. By default,
+     * nowhere.
      */
     constructor(
         tools: ToolDef[],

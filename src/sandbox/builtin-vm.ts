@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Checkpoint, Sandbox as MicroSandbox, Snapshot } from 'microsandbox';
 import z from 'zod';
+import { formatByteCount } from '@/utils/bytes';
 import {
     type Sandbox,
     SandboxExecError,
@@ -397,8 +398,21 @@ class BuiltinVmSandbox implements Sandbox {
         return result.stdout;
     }
 
-    readFile(path: string): Promise<Uint8Array> {
-        return this.running().fs().read(path);
+    async readFile(path: string, maxBytes = Infinity): Promise<Uint8Array> {
+        // Size is checked while reading; size from stat() could change, and
+        // files like /dev/zero don't have one
+        const chunks: Uint8Array[] = [];
+        let size = 0;
+        for await (const chunk of await this.running().fs().readStream(path)) {
+            size += chunk.length;
+            if (size > maxBytes) {
+                throw new Error(
+                    `${path} is too large; the limit is ${formatByteCount(maxBytes)}`,
+                );
+            }
+            chunks.push(chunk);
+        }
+        return Buffer.concat(chunks);
     }
 
     mkdirs(path: string): Promise<void> {

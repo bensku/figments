@@ -39,14 +39,19 @@ export interface ToolContext<C extends z.ZodObject = z.ZodObject> {
      * Sandbox of the code that called the tool. Write large or binary results
      * to a file there instead of returning them. Returned data is copied many
      * times on its way to the code, and sandboxes don't have much memory.
+     * When reading files, always set maximum size!
      */
     sandbox: ToolSandbox;
 }
 
 /**
- * What tools may do with the sandbox.
+ * What tools may do with the sandbox. Everything that comes from it, including
+ * output of commands, may have been made up by code running there.
  */
-export type ToolSandbox = Pick<Sandbox, 'mkdirs' | 'writeFile'>;
+export type ToolSandbox = Pick<
+    Sandbox,
+    'mkdirs' | 'readFile' | 'runShell' | 'writeFile'
+>;
 
 /**
  * Tool that code running in sandbox can call.

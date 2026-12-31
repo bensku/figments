@@ -4,8 +4,10 @@ import { formatByteCount } from '@/utils/bytes';
 import {
     CODE_CLASS,
     extractHostname,
+    Failed,
     formatCharCount,
     isErrorResult,
+    RawResult,
     shortList,
     ToolExpandButton,
     ToolExpandPanel,
@@ -49,12 +51,6 @@ export const CiteResults = z.array(
     z.union([z.object({ quote: z.string() }), z.object({ error: z.string() })]),
 );
 
-function Failed() {
-    return (
-        <span className="ml-1 text-danger-fg shrink-0">&middot; failed</span>
-    );
-}
-
 /**
  * URL in header of a call.
  */
@@ -92,22 +88,6 @@ function FullUrl({ url }: { url: string }) {
  */
 function withEllipsis(text: string): string {
     return text.replace(/\[\.\.\. \d+ characters omitted \.\.\.\]$/, '…');
-}
-
-/**
- * Shows an error, or a result that is not in the format it should be.
- */
-function RawResult({ result }: { result: unknown }) {
-    const value = isErrorResult(result)
-        ? (result as { value?: unknown }).value
-        : result;
-    return (
-        <pre
-            className={`${CODE_CLASS} ${isErrorResult(result) ? 'text-danger-fg bg-danger-subtle' : ''}`}
-        >
-            {typeof value === 'string' ? value : JSON.stringify(value, null, 2)}
-        </pre>
-    );
 }
 
 function SearchResultItem({ result }: { result: SearchResult }) {

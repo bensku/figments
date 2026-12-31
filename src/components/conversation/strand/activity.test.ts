@@ -222,6 +222,24 @@ test('summaries tell what matters', () => {
     expect(title(...pages, result('b'))).toBe('Read 1 page');
 });
 
+test('documents are described by their names', () => {
+    const calls = activity(
+        call('1', 'extract', { path: '/uploads/a.pdf', pages: [1] }),
+        result('1'),
+        call('2', 'extract', { path: '/uploads/a.pdf', pages: [2] }),
+        result('2'),
+        call('3', 'extract', { path: '/tmp/b.docx' }),
+    );
+    expect(describeActivity(calls, agents).title).toBe('Read 1 document');
+    expect(describeCurrent(calls, agents).title).toBe('Reading b.docx');
+    const [step] = activitySteps(calls.items, agents);
+    expect(step?.type === 'calls' && describeStep(step, agents)).toEqual({
+        title: 'Read 1 document',
+        detail: 'a.pdf, b.docx',
+        failed: 0,
+    });
+});
+
 test('invalid inputs do not break descriptions', () => {
     for (const input of [undefined, null, 1, [], { url: 1 }]) {
         for (const tool of ['webFetch', 'webSearch', 'load_skill', 'cite']) {

@@ -50,8 +50,11 @@ export interface Sandbox {
     /**
      * Reads a file from the sandbox.
      * @param path Absolute path to the file.
+     * @param maxBytes Maximum size of the file. Set this if the path is not
+     * trusted, because the file is read to memory of the host.
+     * @throws Error If the file can't be read or is too large.
      */
-    readFile(path: string): Promise<Uint8Array>;
+    readFile(path: string, maxBytes?: number): Promise<Uint8Array>;
 
     /**
      * Creates a directory and its parents, if any were missing.

@@ -361,6 +361,11 @@ addCall(
     json(QUOTES.map(({ quote }, i) => ({ id: `cit${i}`, quote }))),
     citeCode,
 );
+addCall(
+    'extract',
+    { path: '/uploads/report.pdf', pages: [1, 2] },
+    json('--- Page 1 ---\n# Report\n--- Page 2 ---\nText'),
+);
 const RUNNING = ACTIVITY.length;
 addCall('webFetch', 'https://example.com/still-loading');
 

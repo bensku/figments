@@ -1,4 +1,5 @@
 import './debug';
+import './document';
 import './web';
 
 export * from './api';

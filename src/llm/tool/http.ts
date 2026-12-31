@@ -1,7 +1,7 @@
 import z from 'zod';
 
 /**
- * Request to an API of a web search provider.
+ * Request to an external API that a tool uses.
  */
 export interface ApiRequest<T extends z.ZodType> {
     /**
@@ -85,10 +85,14 @@ export async function postJson<T extends z.ZodType>({
 }
 
 // Staan has one or more messages at top level. Parallel has them there or in
-// error, depending on what went wrong.
+// error, depending on what went wrong. Mistral has them at top level or, if the
+// request was rejected early, in detail.
 const ErrorBody = z.union([
     z.object({ error: z.object({ message: z.string() }) }),
     z.object({ message: z.union([z.string(), z.array(z.string())]) }),
+    z.object({
+        detail: z.union([z.string(), z.array(z.object({ msg: z.string() }))]),
+    }),
 ]);
 
 function errorMessage(body: unknown): string | undefined {
@@ -96,19 +100,32 @@ function errorMessage(body: unknown): string | undefined {
     if (!data) {
         return undefined;
     }
-    const message = 'error' in data ? data.error.message : data.message;
-    return Array.isArray(message) ? message.join('; ') : message;
+    let message: string | string[];
+    if ('error' in data) {
+        message = data.error.message;
+    } else if ('message' in data) {
+        message = data.message;
+    } else {
+        message = Array.isArray(data.detail)
+            ? data.detail.map(({ msg }) => msg)
+            : data.detail;
+    }
+    const text = Array.isArray(message) ? message.join('; ') : message;
+    // Some APIs repeat the files that were sent to them
+    return text.replace(/data:[^\s'"]+/g, 'data:...');
 }
 
 /**
  * Reads API key of a provider from environment.
+ * @param env Name of the environment variable.
+ * @param setting Setting that needs the key, for the error message.
  * @throws Error If it is not set.
  */
-export function requireApiKey(env: string): string {
+export function requireApiKey(env: string, setting: string): string {
     const key = process.env[env];
     if (!key) {
         throw new Error(
-            `${env} is not set, but [tools.web] in configuration needs it`,
+            `${env} is not set, but ${setting} in configuration needs it`,
         );
     }
     return key;

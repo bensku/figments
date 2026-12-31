@@ -99,6 +99,31 @@ export function ToolExpandPanel({ children }: { children: ReactNode }) {
     );
 }
 
+/**
+ * Tells in header of a call that it failed.
+ */
+export function Failed() {
+    return (
+        <span className="ml-1 text-danger-fg shrink-0">&middot; failed</span>
+    );
+}
+
+/**
+ * Shows an error, or a result that is not in the format it should be.
+ */
+export function RawResult({ result }: { result: unknown }) {
+    const value = isErrorResult(result)
+        ? (result as { value?: unknown }).value
+        : result;
+    return (
+        <pre
+            className={`${CODE_CLASS} ${isErrorResult(result) ? 'text-danger-fg bg-danger-subtle' : ''}`}
+        >
+            {typeof value === 'string' ? value : JSON.stringify(value, null, 2)}
+        </pre>
+    );
+}
+
 export interface UrlResultItem {
     url: string;
     title?: string | null;

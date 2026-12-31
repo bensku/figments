@@ -1,6 +1,6 @@
 import z from 'zod';
+import { postJson, requireApiKey } from '../http';
 import type { SearchProvider } from './api';
-import { postJson, requireApiKey } from './http';
 
 // See https://docs.staan.ai
 
@@ -34,7 +34,9 @@ const SearchResponse = z.object({
 });
 
 function authHeaders(): Record<string, string> {
-    return { Authorization: `Bearer ${requireApiKey('STAAN_API_KEY')}` };
+    return {
+        Authorization: `Bearer ${requireApiKey('STAAN_API_KEY', '[tools.web]')}`,
+    };
 }
 
 export function staanSearch(): SearchProvider {

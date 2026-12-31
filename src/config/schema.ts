@@ -462,12 +462,32 @@ export const WebConfig = z.object({
     maxRequests: z.int().positive().default(80),
 });
 
+export const ExtractConfig = z.object({
+    /**
+     * OCR provider for extracting content of documents, e.g. scanned PDFs.
+     * The documents are sent to it, except for PDFs when their own text is
+     * enough. API key is read from MISTRAL_API_KEY environment variable.
+     */
+    provider: z.enum(['mistral']),
+
+    /**
+     * Custom base URL for API of the provider, e.g. for a regional endpoint.
+     */
+    baseUrl: z.string().optional(),
+});
+
 export const ToolsConfig = z.object({
     /**
      * Web search and fetch configuration. If not set, web tools and the
      * web-search skill are not available.
      */
     web: WebConfig.optional(),
+
+    /**
+     * Document extraction (OCR) configuration. If not set, extract tool and
+     * the documents skill are not available.
+     */
+    extract: ExtractConfig.optional(),
 });
 
 export const Config = z.object({
@@ -526,4 +546,5 @@ export type DiscoverConfig = z.output<typeof DiscoverConfig>;
 export type FeatureConfig = z.output<typeof FeatureConfig>;
 export type ToolConfig = z.output<typeof ToolConfig>;
 export type WebConfig = z.output<typeof WebConfig>;
+export type ExtractConfig = z.output<typeof ExtractConfig>;
 export type SkillsConfig = z.output<typeof SkillsConfig>;

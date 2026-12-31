@@ -1,7 +1,7 @@
 import z from 'zod';
+import { postJson, requireApiKey } from '../http';
 import type { FetchProvider, SearchProvider } from './api';
 import { UnreadablePageError } from './api';
-import { postJson, requireApiKey } from './http';
 
 // See https://docs.parallel.ai
 
@@ -40,7 +40,7 @@ const ExtractResponse = z.object({
 });
 
 function authHeaders(): Record<string, string> {
-    return { 'x-api-key': requireApiKey('PARALLEL_API_KEY') };
+    return { 'x-api-key': requireApiKey('PARALLEL_API_KEY', '[tools.web]') };
 }
 
 export function parallelSearch(): SearchProvider {

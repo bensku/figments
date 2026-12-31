@@ -204,6 +204,14 @@ displayName = "Local VM"
 description = "Linux VM with Python, Bun and various tools."
 type = "microvm"
 
+# Document extraction (OCR) tool, and the documents skill that uses it
+# If left out, they are not available
+# Only provider is "mistral" (needs MISTRAL_API_KEY env var)
+#[tools.extract]
+#provider = "mistral"
+# Default endpoint may process documents anywhere; this one is EU-only
+#baseUrl = "https://api.eu.mistral.ai/v1"
+
 # Web search and fetch tools, and the web-search skill that uses them
 # If left out, they are not available
 # Search providers are "staan" (needs STAAN_API_KEY env var) and "parallel" (needs PARALLEL_API_KEY env var)

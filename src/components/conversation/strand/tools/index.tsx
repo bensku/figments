@@ -10,6 +10,7 @@ import {
     AnthropicWebSearchInputSchema,
     AnthropicWebSearchResultSchema,
 } from './anthropic-web-search';
+import { ExtractCallRenderer, ExtractInputSchema } from './document';
 import { GenericToolCallRenderer, GenericToolResultRenderer } from './generic';
 import {
     BashCallRenderer,
@@ -130,6 +131,12 @@ export const toolCallRenderers: Record<string, ToolCallRenderer> = {
         DownloadInputSchema,
         ANY_RESULT,
         DownloadCallRenderer,
+    ),
+    extract: withCallValidation(
+        'extract',
+        ExtractInputSchema,
+        ANY_RESULT,
+        ExtractCallRenderer,
     ),
     cite: withCallValidation(
         'cite',

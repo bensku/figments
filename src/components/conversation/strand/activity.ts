@@ -1,5 +1,6 @@
 import type { Row } from '@bensku/y-query';
 import type { FragmentTable } from '@/tables/node';
+import { fileName } from './tools/document';
 import { CODE_EXECUTION_TOOLS } from './tools/sandbox';
 import {
     extractHostname,
@@ -159,6 +160,7 @@ type CallKind =
     | 'search'
     | 'read'
     | 'download'
+    | 'document'
     | 'agent'
     | 'other'
     | 'cite'
@@ -171,6 +173,7 @@ const TOOL_KINDS = new Map<string, CallKind>([
     ['webFetch', 'read'],
     ['web_fetch', 'read'],
     ['download', 'download'],
+    ['extract', 'document'],
     ['cite', 'cite'],
     ['load_skill', 'skill'],
     ...CODE_EXECUTION_TOOLS.map((name) => [name, 'code'] as const),
@@ -328,14 +331,14 @@ function describeCalls(
     const names = new Set(calls.map((call) => call.fragment.data.toolName));
     const [name = ''] = names;
     // Don't claim that something was read if it wasn't (yet)
-    const files = (done: string, verb: string, noun: string) => {
-        const urls = new Set(
+    const files = (done: string, verb: string, noun: string, key = 'url') => {
+        const finished = new Set(
             calls
                 .filter((call) => call.result && !hasFailed(call))
-                .map((call) => inputText(call, 'url')),
+                .map((call) => inputText(call, key)),
         );
-        if (urls.size > 0) {
-            return `${done} ${plural(urls.size, noun)}`;
+        if (finished.size > 0) {
+            return `${done} ${plural(finished.size, noun)}`;
         }
         return calls.every(hasFailed)
             ? `couldn't ${verb} ${plural(calls.length, noun)}`
@@ -348,6 +351,8 @@ function describeCalls(
             return files('read', 'read', 'page');
         case 'download':
             return files('downloaded', 'download', 'file');
+        case 'document':
+            return files('read', 'read', 'document', 'path');
         case 'agent':
             return names.size === 1
                 ? `asked ${agents(name)}${times(calls.length)}`
@@ -385,6 +390,10 @@ export function describeStep(
     } else if (kind === 'read' || kind === 'download') {
         detail = shortList(
             calls.map((call) => extractHostname(inputText(call, 'url'))),
+        );
+    } else if (kind === 'document') {
+        detail = shortList(
+            calls.map((call) => fileName(inputText(call, 'path'))),
         );
     } else if (kind === 'cite') {
         // Same as what one call looks like
@@ -456,6 +465,9 @@ export function describeCurrent(
                 break;
             case 'download':
                 title = `Downloading ${url}`;
+                break;
+            case 'document':
+                title = `Reading ${fileName(inputText(running, 'path'))}`;
                 break;
             case 'agent':
                 title = `Asking ${agents(toolName)}`;

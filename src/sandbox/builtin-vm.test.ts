@@ -99,6 +99,12 @@ describe.skipIf(!IMAGE)('builtin VM sandbox', () => {
         expect(
             new TextDecoder().decode(await sandbox.readFile('/work/out.txt')),
         ).toBe('DATA');
+        expect(await sandbox.readFile('/work/out.txt', 4)).toHaveLength(4);
+        for (const path of ['/work/out.txt', '/dev/zero']) {
+            await expect(sandbox.readFile(path, 3)).rejects.toThrow(
+                'is too large',
+            );
+        }
     });
 
     test('has no network by default', async () => {
